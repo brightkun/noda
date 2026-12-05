@@ -5,6 +5,7 @@ export interface ApiError {
 
 export const apiError = {
   badRequest: (message: string): ApiError => ({ message, status: 400 }),
+  unauthorized: (message: string): ApiError => ({ message, status: 401 }),
   notFound: (message: string): ApiError => ({ message, status: 404 }),
   conflict: (message: string): ApiError => ({ message, status: 409 }),
   tooManyRequests: (message: string): ApiError => ({ message, status: 429 }),

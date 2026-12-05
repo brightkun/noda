@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
-import { DEMO_USER_ID } from "../config/demo";
+import { getUserId } from "../utils/getUserId";
 import * as reviewService from "../services/review.service";
 
 export const getToday = async (req: Request, res: Response) => {
-  res.json(await reviewService.getTodayCards(DEMO_USER_ID));
+  res.json(await reviewService.getTodayCards(getUserId(req)));
 };

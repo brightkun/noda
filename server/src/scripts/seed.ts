@@ -1,5 +1,6 @@
 import "../config/env";
 import { readdirSync, readFileSync } from "node:fs";
+import bcrypt from "bcryptjs";
 import { join } from "node:path";
 import { pool } from "../plugins/pg";
 import { DEMO_USER_ID } from "../config/demo";
@@ -8,12 +9,16 @@ import { createNote, updateNote } from "../services/notes.service";
 const SEED_DIR = join(__dirname, "../../../seed-notes");
 
 const run = async () => {
-  // password_hash — заглушка, не валидный хеш: войти этим пользователем нельзя
+  // Пароль демо-пользователя берём из DEMO_PASSWORD. Без него в password_hash
+  // заглушка "!": это не хеш bcrypt, и войти демо-пользователем нельзя
+  const demoPassword = process.env.DEMO_PASSWORD;
+  const passwordHash = demoPassword ? await bcrypt.hash(demoPassword, 10) : "!";
+
   await pool.query(
     `insert into users (id, email, password_hash)
-     values ($1, 'demo@noda.local', '!')
-     on conflict (id) do nothing`,
-    [DEMO_USER_ID],
+     values ($1, 'demo@noda.local', $2)
+     on conflict (id) do update set password_hash = excluded.password_hash`,
+    [DEMO_USER_ID, passwordHash],
   );
   await pool.query(
     "select setval(pg_get_serial_sequence('users', 'id'), greatest((select max(id) from users), 1))",

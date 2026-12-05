@@ -1,8 +1,9 @@
-import { DatabaseError, PoolClient } from "pg";
+import { PoolClient } from "pg";
 import { pool } from "../plugins/pg";
 import { apiError } from "../utils/apiError";
 import { extractLinkTitles, extractTags } from "../utils/parseNote";
 import { withTransaction } from "../utils/withTransaction";
+import { isUniqueViolation } from "../utils/isUniqueViolation";
 import { NoteInput } from "../schemas/notes.schema";
 
 // type, а не interface: pool.query<T> требует тип с индексной сигнатурой,
@@ -23,9 +24,6 @@ export type NoteDetails = NoteListItem & {
 };
 
 type SavedNote = { id: number; title: string; body: string };
-
-const isUniqueViolation = (err: unknown): boolean =>
-  err instanceof DatabaseError && err.code === "23505";
 
 // Пересобираем все связи заметки: и исходящие ([[ссылки]] в её тексте), и входящие
 // (другие заметки могли сослаться на это название раньше, чем заметка появилась,

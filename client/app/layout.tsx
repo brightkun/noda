@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { Providers } from "./providers";
-import { AppShell } from "@/widgets/app-shell";
 import "./globals.css";
 
 const inter = Inter({
@@ -19,6 +18,7 @@ export const metadata: Metadata = {
   description: "Заметки со связями, граф знаний и повторение с AI",
 };
 
+// Сайдбар подключается в app/(app)/layout.tsx: на страницах входа его быть не должно
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -27,9 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="h-full">
-        <Providers>
-          <AppShell>{children}</AppShell>
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

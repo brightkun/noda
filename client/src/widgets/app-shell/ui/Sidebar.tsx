@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrainCircuit, Home, Network, Plus } from "lucide-react";
 import { useReviewToday } from "@/entities/card";
+import { useMe } from "@/entities/session";
+import { LogoutButton } from "@/features/auth";
 import { NoteSearchInput, TagFilter } from "@/features/filter-notes";
 import { ThemeToggle } from "@/features/toggle-theme";
 import { cn } from "@/shared/lib/utils";
@@ -19,6 +21,7 @@ const NAV_ITEMS = [
 export const Sidebar = () => {
   const pathname = usePathname();
   const { data: dueCards } = useReviewToday();
+  const { data: me } = useMe();
   const dueCount = dueCards?.length ?? 0;
 
   return (
@@ -81,6 +84,16 @@ export const Sidebar = () => {
       </div>
 
       <NoteList />
+
+      <div className="mt-auto flex items-center gap-2 border-t border-sidebar-border pt-3">
+        <span
+          className="min-w-0 flex-1 truncate text-sm text-muted-foreground"
+          title={me?.email}
+        >
+          {me?.email ?? "…"}
+        </span>
+        <LogoutButton />
+      </div>
     </aside>
   );
 };

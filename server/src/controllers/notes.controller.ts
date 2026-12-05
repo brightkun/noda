@@ -4,37 +4,37 @@ import {
   noteBodySchema,
   tagQuerySchema,
 } from "../schemas/notes.schema";
-import { DEMO_USER_ID } from "../config/demo";
+import { getUserId } from "../utils/getUserId";
 import * as notesService from "../services/notes.service";
 
 export const getNotes = async (req: Request, res: Response) => {
   const { tag } = tagQuerySchema.parse(req.query);
 
-  res.json(await notesService.listNotes(DEMO_USER_ID, tag));
+  res.json(await notesService.listNotes(getUserId(req), tag));
 };
 
 export const getNote = async (req: Request, res: Response) => {
   const { id } = idParamsSchema.parse(req.params);
 
-  res.json(await notesService.getNote(DEMO_USER_ID, id));
+  res.json(await notesService.getNote(getUserId(req), id));
 };
 
 export const createNote = async (req: Request, res: Response) => {
   const input = noteBodySchema.parse(req.body);
 
-  res.status(201).json(await notesService.createNote(DEMO_USER_ID, input));
+  res.status(201).json(await notesService.createNote(getUserId(req), input));
 };
 
 export const updateNote = async (req: Request, res: Response) => {
   const { id } = idParamsSchema.parse(req.params);
   const input = noteBodySchema.parse(req.body);
 
-  res.json(await notesService.updateNote(DEMO_USER_ID, id, input));
+  res.json(await notesService.updateNote(getUserId(req), id, input));
 };
 
 export const deleteNote = async (req: Request, res: Response) => {
   const { id } = idParamsSchema.parse(req.params);
 
-  await notesService.deleteNote(DEMO_USER_ID, id);
+  await notesService.deleteNote(getUserId(req), id);
   res.status(204).end();
 };
