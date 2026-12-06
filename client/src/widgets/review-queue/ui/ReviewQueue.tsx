@@ -10,6 +10,7 @@ import { AnswerCardForm } from "@/features/review-card";
 import { cn } from "@/shared/lib/utils";
 import { formatDueIn } from "@/shared/lib/formatDue";
 import { Button } from "@/shared/ui/button";
+import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 type Checked = { card: ReviewCard; result: AnswerResult };
@@ -53,13 +54,7 @@ export const ReviewQueue = () => {
 
   if (isPending) return <Skeleton className="h-64 w-full" />;
 
-  if (isError) {
-    return (
-      <p role="alert" className="text-destructive">
-        Не удалось загрузить карточки. Запущен ли сервер на :5000?
-      </p>
-    );
-  }
+  if (isError) return <LoadError what="карточки" />;
 
   const current = cards.find((card) => !doneIds.includes(card.id));
   const total = doneIds.length + cards.filter((card) => !doneIds.includes(card.id)).length;

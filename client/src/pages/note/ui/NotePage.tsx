@@ -8,8 +8,8 @@ import { TagList, useNote } from "@/entities/note";
 import { DeleteNoteButton } from "@/features/delete-note";
 import { GenerateQuestionsButton } from "@/features/generate-questions";
 import { NoteForm } from "@/features/save-note";
-import { getErrorMessage } from "@/shared/api/http";
 import { Button } from "@/shared/ui/button";
+import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { NoteView } from "@/widgets/note-view";
 
@@ -34,9 +34,13 @@ export const NotePage = () => {
 
     return (
       <div className="mx-auto max-w-3xl px-8 py-10">
-        <p role="alert" className="text-destructive">
-          {isNotFound ? "Заметка не найдена" : getErrorMessage(error)}
-        </p>
+        {isNotFound ? (
+          <p role="alert" className="text-destructive">
+            Заметка не найдена
+          </p>
+        ) : (
+          <LoadError what="заметку" />
+        )}
       </div>
     );
   }

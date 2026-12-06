@@ -22,10 +22,15 @@ http.interceptors.response.use(undefined, (error: unknown) => {
   return Promise.reject(error);
 });
 
-// В catch ошибка приходит как unknown, поэтому сначала сужаем тип
+// В catch ошибка приходит как unknown, поэтому сначала сужаем тип.
+// Без message от Express (сервер выключен, прокси Next ответил 500, нет сети)
+// показываем общий текст: «Request failed with status code 500» пользователю ничего не скажет
 export const getErrorMessage = (err: unknown): string => {
   if (axios.isAxiosError<{ message?: string }>(err)) {
-    return err.response?.data?.message ?? err.message;
+    return (
+      err.response?.data?.message ??
+      "Сервер не отвечает. Попробуйте ещё раз чуть позже."
+    );
   }
 
   return err instanceof Error ? err.message : "Неизвестная ошибка";

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useTheme } from "next-themes";
 import { useGraph } from "@/entities/graph";
 import { useElementSize } from "@/shared/lib/useElementSize";
+import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { colorByTag, GRAPH_PALETTES } from "../lib/graphColors";
 
@@ -67,11 +68,7 @@ export const KnowledgeGraph = ({ tag }: { tag: string | null }) => {
     >
       {isPending && <Skeleton className="absolute inset-0 rounded-none" />}
 
-      {isError && (
-        <p role="alert" className="p-6 text-sm text-destructive">
-          Не удалось загрузить граф. Запущен ли сервер на :5000?
-        </p>
-      )}
+      {isError && <LoadError what="граф" className="p-6" />}
 
       {graphData && graphData.nodes.length === 0 && (
         <p className="p-6 text-sm text-muted-foreground">

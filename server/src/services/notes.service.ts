@@ -1,7 +1,11 @@
 import { PoolClient } from "pg";
 import { pool } from "../plugins/pg";
 import { apiError } from "../utils/apiError";
-import { extractLinkTitles, extractTags } from "../utils/parseNote";
+import {
+  extractLinkTitles,
+  extractTags,
+  renameLinks,
+} from "../utils/parseNote";
 import { withTransaction } from "../utils/withTransaction";
 import { isUniqueViolation } from "../utils/isUniqueViolation";
 import { NoteInput } from "../schemas/notes.schema";
@@ -96,6 +100,33 @@ const syncTags = async (
      select $1, id from tags where user_id = $2 and name = any($3::text[])`,
     [note.id, userId, names],
   );
+};
+
+// Переименование: в остальных заметках [[Старое название]] меняем на новое,
+// иначе их ссылки перестанут указывать на эту заметку. Связи на неё потом
+// пересоберёт syncLinks, а теги перечитываем: название с " #" внутри [[...]] парсер видит как тег
+const renameIncomingLinks = async (
+  client: PoolClient,
+  userId: number,
+  noteId: number,
+  oldTitle: string,
+  newTitle: string,
+) => {
+  const { rows: notes } = await client.query<SavedNote>(
+    "select id, title, body from notes where user_id = $1 and id <> $2",
+    [userId, noteId],
+  );
+
+  for (const note of notes) {
+    const body = renameLinks(note.body, oldTitle, newTitle);
+    if (body === note.body) continue;
+
+    await client.query("update notes set body = $2 where id = $1", [
+      note.id,
+      body,
+    ]);
+    await syncTags(client, userId, { ...note, body });
+  }
 };
 
 const saveRelations = async (
@@ -204,6 +235,15 @@ export const updateNote = async (
 ): Promise<NoteDetails> => {
   try {
     await withTransaction(async (client) => {
+      // for update: пока идёт транзакция, никто другой не переименует эту заметку
+      const { rows: current } = await client.query<{ title: string }>(
+        "select title from notes where id = $1 and user_id = $2 for update",
+        [id, userId],
+      );
+      const oldTitle = current[0]?.title;
+
+      if (oldTitle === undefined) throw apiError.notFound("Заметка не найдена");
+
       const { rows } = await client.query<SavedNote>(
         `update notes set title = $3, body = $4
          where id = $1 and user_id = $2
@@ -213,6 +253,11 @@ export const updateNote = async (
       const note = rows[0];
 
       if (!note) throw apiError.notFound("Заметка не найдена");
+
+      // смена только регистра ссылки не рвёт: сопоставление без учёта регистра
+      if (oldTitle.toLowerCase() !== note.title.toLowerCase()) {
+        await renameIncomingLinks(client, userId, id, oldTitle, note.title);
+      }
 
       await saveRelations(client, userId, note);
     });

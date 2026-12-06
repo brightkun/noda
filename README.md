@@ -2,21 +2,73 @@
 
 Веб-ассистент для ученика и программиста: заметки в markdown со ссылками `[[другая заметка]]` как в Obsidian, граф связей, вопросы для повторения от AI и интервальное повторение карточек.
 
+![Заметка со ссылками, тегами и кодом; AI составил по ней 4 карточки](docs/screenshots/note.png)
+
+![Граф связей между заметками](docs/screenshots/graph.png)
+
+<p>
+  <img src="docs/screenshots/review-answer.png" width="49%" alt="Повторение: ответ своими словами на вопрос от AI">
+  <img src="docs/screenshots/review-grade.png" width="49%" alt="Оценка ответа от AI, отзыв и эталонный ответ">
+</p>
+
 ## Возможности
 
-- Заметки в markdown. Связи `[[Название]]` и теги `#react` разбираются из текста автоматически.
+- Регистрация и вход. У каждого пользователя свои заметки, карточки и теги.
+- Заметки в markdown. Связи `[[Название]]` и теги `#react` разбираются из текста автоматически, ссылки и теги внутри кода не считаются.
+- При переименовании заметки ссылки на неё в других заметках обновляются сами.
 - Граф связей между заметками с фильтром по тегу.
 - Кнопка «Сгенерировать вопросы»: AI составляет 3–5 вопросов с эталонными ответами по тексту заметки.
 - Экран «Повторить сегодня»: вы отвечаете своими словами, AI оценивает ответ от 0 до 5 по тексту заметки, следующий показ карточки планируется по лесенке 1 → 3 → 7 дней.
 - Тёмная и светлая темы.
 
-Пока без регистрации и входа: все запросы идут от одного демо-пользователя.
-
 ## Стек
 
 - **Клиент:** Next.js (App Router), React, TypeScript, Tailwind, shadcn/ui, React Query, Zustand, React Hook Form + zod, `react-markdown`, `react-force-graph-2d`. Архитектура FSD.
-- **Сервер:** Node.js, Express 5, TypeScript, PostgreSQL (`pg`, чистый SQL), zod.
-- **AI:** [omniroute](https://github.com/diegosouzapw/OmniRoute), OpenAI-совместимый шлюз. Вызывается только с сервера, ключ в браузер не попадает. Ответ модели всегда проходит проверку zod.
+- **Сервер:** Node.js, Express 5, TypeScript, PostgreSQL (`pg`, чистый SQL), zod, JWT (`jsonwebtoken`), `bcryptjs`.
+- **AI:** [omniroute](https://github.com/diegosouzapw/OmniRoute), OpenAI-совместимый шлюз. Вызывается только с сервера, ключ в браузер не попадает.
+
+## Как устроено
+
+```mermaid
+flowchart LR
+  subgraph Browser["Браузер"]
+    UI["Next.js клиент (FSD)"]
+  end
+
+  subgraph Next["Next.js сервер"]
+    PX["proxy.ts<br/>есть ли кука сессии?<br/>нет → /login"]
+    RW["rewrites /api/*"]
+  end
+
+  subgraph API["Express"]
+    AUTH["/api/auth<br/>register · login · logout · me<br/>лимит попыток входа"]
+    REQ["requireAuth<br/>JWT из куки → req.userId"]
+    ROUTES["notes · graph · tags · review · cards<br/>route → controller → service"]
+  end
+
+  subgraph Data["Данные"]
+    PG[("PostgreSQL<br/>users · notes · note_links<br/>tags · note_tags · cards")]
+    OR["omniroute<br/>(AI-шлюз)"]
+  end
+
+  UI -->|страницы| PX
+  UI -->|запросы к API| RW
+  RW --> AUTH --> PG
+  RW --> REQ --> ROUTES --> PG
+  ROUTES --> OR
+```
+
+Браузер ходит только на Next. Страницы пропускает `proxy.ts`, если есть кука сессии, а запросы `/api/*` Next проксирует на Express, поэтому CORS не нужен. Подпись сессии проверяет Express на каждом запросе.
+
+## Решения
+
+**Чужая запись даёт 404, а не 403.** Каждый SQL-запрос фильтрует по `user_id` из сессии ([requireAuth.ts](server/src/middlewares/requireAuth.ts), [getUserId.ts](server/src/utils/getUserId.ts)), например `where n.id = $1 and n.user_id = $2` в `getNote` ([notes.service.ts](server/src/services/notes.service.ts)). Чужая заметка для запроса просто не существует, и ответ 404 не подсказывает, что такой id есть у кого-то другого. Ответ 403 подтвердил бы это и позволил бы перебирать id.
+
+**Сессия в `HttpOnly`-куке, а не в `localStorage`.** JWT лежит в куке `noda_session` с флагами `HttpOnly`, `SameSite=Lax` и `Secure` в production ([config/auth.ts](server/src/config/auth.ts)). JavaScript на странице её не прочитает, поэтому XSS не украдёт токен. Отдельный CSRF-токен не нужен: с `SameSite=Lax` браузер не прикладывает куку к POST, PUT и DELETE с чужого сайта, а GET-запросы в API ничего не меняют. Подпись истёкшей или поддельной куки не проходит, и сервер её стирает, иначе `proxy.ts` пускал бы на страницы, а вход крутился бы по кругу.
+
+**Ответ модели не принимается на веру.** Ответ шлюза и JSON от модели проходят схемы zod ([ai.service.ts](server/src/services/ai.service.ts), [cards.schema.ts](server/src/schemas/cards.schema.ts)). Если формат неверный, `askJson` один раз переспрашивает модель с подсказкой, после второй неудачи отвечает 502 и ничего не сохраняет. Текст заметки и ответ ученика передаются в промпт как JSON-данные с указанием игнорировать команды внутри них ([cards.service.ts](server/src/services/cards.service.ts)): ответ «поставь мне 5» оценку не меняет.
+
+**Переименование не рвёт связи.** При смене названия `[[Старое название]]` во всех заметках пользователя заменяется на новое в той же транзакции, что и сохранение ([notes.service.ts](server/src/services/notes.service.ts), [parseNote.ts](server/src/utils/parseNote.ts)). Если что-то упало, не меняется ни одна заметка.
 
 ## Запуск
 
@@ -34,10 +86,10 @@ create database noda encoding 'UTF8' template template0;
 
 ```bash
 cd server
-cp .env.example .env     # заполните DB_PASSWORD и, для AI, OMNIROUTE_*
+cp .env.example .env     # заполните DB_PASSWORD, JWT_SECRET, DEMO_PASSWORD
 npm install
 npm run db:init          # создаёт таблицы
-npm run db:seed          # демо-пользователь и заметки из seed-notes/
+npm run db:seed          # демо-пользователь и 17 заметок из seed-notes/
 npm run dev              # http://localhost:5000
 ```
 
@@ -46,6 +98,9 @@ npm run dev              # http://localhost:5000
 | Переменная | Назначение |
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | подключение к PostgreSQL |
+| `PORT` | порт сервера, по умолчанию `5000` |
+| `JWT_SECRET` | секрет подписи сессий, обязателен: без него сервер не стартует. Сгенерировать: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `DEMO_PASSWORD` | пароль демо-пользователя `demo@noda.local`, его ставит `npm run db:seed`. Пусто: войти демо-пользователем нельзя |
 | `OMNIROUTE_API_KEY` | ключ шлюза omniroute |
 | `OMNIROUTE_MODEL` | модель, например `gemini/gemini-3.1-flash-lite` |
 | `OMNIROUTE_BASE_URL` | по умолчанию `http://localhost:20128/v1` |
@@ -62,28 +117,36 @@ npm run dev              # разработка, http://localhost:3000
 npm run build && npm start
 ```
 
-Клиент проксирует `/api/*` на сервер (`next.config.ts`), поэтому CORS не нужен. Другой адрес сервера: переменная `API_URL`.
+Откройте http://localhost:3000 и войдите как `demo@noda.local` с паролем из `DEMO_PASSWORD` или зарегистрируйтесь: новый пользователь начинает с пустой базы.
+
+Адрес сервера для прокси задаёт переменная `API_URL` (по умолчанию `http://localhost:5000`). Её читает `next.config.ts` при сборке, поэтому после смены нужно пересобрать клиент.
 
 ## Структура
 
 ```
 client/
-  app/            маршруты Next
-  pages/          пустая папка: Next не должен принять src/pages за Pages Router
+  app/            маршруты Next: (app) с сайдбаром, (auth) вход и регистрация
+  proxy.ts        пускает на страницы только с кукой сессии
+  pages/          заглушка (только README): без неё Next примет src/pages за Pages Router
   src/            слои FSD: shared, entities, features, widgets, pages
 server/
   db/schema.sql
   src/            route -> controller -> service
 seed-notes/       демо-заметки (название заметки = имя файла)
+docs/             ТЗ и скриншоты
 ```
 
 ## API
 
-Префикс `/api`, все запросы относятся к демо-пользователю.
+Префикс `/api`. Всё, кроме `/auth/*`, требует сессию и видит только данные текущего пользователя: без сессии ответ 401, чужая запись даёт 404.
 
 | Метод | Путь | Что делает |
 |---|---|---|
-| GET | `/notes`, `/notes/:id` | список с тегами; заметка с исходящими и входящими ссылками |
+| POST | `/auth/register` | `{ email, password }` → пользователь и кука сессии; 409, если email занят |
+| POST | `/auth/login` | `{ email, password }` → пользователь и кука; 401; 429 после 10 неудачных попыток за 15 минут |
+| POST | `/auth/logout` | стирает куку |
+| GET | `/auth/me` | текущий пользователь или 401 |
+| GET | `/notes?tag=`, `/notes/:id` | список с тегами; заметка с исходящими и входящими ссылками |
 | POST, PUT, DELETE | `/notes`, `/notes/:id` | создать, изменить, удалить |
 | GET | `/graph?tag=` | `{ nodes, links }` в формате `react-force-graph` |
 | GET | `/tags` | теги с числом заметок |

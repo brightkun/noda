@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useFilteredNotes } from "@/features/filter-notes";
 import { cn } from "@/shared/lib/utils";
+import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 export const NoteList = () => {
@@ -20,13 +21,7 @@ export const NoteList = () => {
     );
   }
 
-  if (isError) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        Не удалось загрузить заметки. Запущен ли сервер на :5000?
-      </p>
-    );
-  }
+  if (isError) return <LoadError what="заметки" />;
 
   if (notes.length === 0) {
     return (
