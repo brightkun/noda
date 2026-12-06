@@ -2,50 +2,45 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrainCircuit, Home, Network, Plus } from "lucide-react";
+import { Home, Network, Plus, Repeat } from "lucide-react";
 import { useReviewToday } from "@/entities/card";
-import { useMe } from "@/entities/session";
-import { LogoutButton } from "@/features/auth";
 import { NoteSearchInput, TagFilter } from "@/features/filter-notes";
-import { ThemeToggle } from "@/features/toggle-theme";
 import { cn } from "@/shared/lib/utils";
 import { buttonVariants } from "@/shared/ui/button";
+import { sidebarRowClass } from "../lib/sidebarRowClass";
 import { NoteList } from "./NoteList";
 
 const NAV_ITEMS = [
   { href: "/", label: "Главная", icon: Home },
-  { href: "/review", label: "Повторение", icon: BrainCircuit },
+  { href: "/review", label: "Повторение", icon: Repeat },
   { href: "/graph", label: "Граф", icon: Network },
 ] as const;
 
-export const Sidebar = () => {
+export const Sidebar = ({ isOpen }: { isOpen: boolean }) => {
   const pathname = usePathname();
   const { data: dueCards } = useReviewToday();
-  const { data: me } = useMe();
   const dueCount = dueCards?.length ?? 0;
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground">
-      <div className="flex items-center justify-between">
+    <aside
+      id="app-sidebar"
+      className={cn(
+        "w-full flex-col bg-sidebar text-sidebar-foreground md:static md:flex md:w-64 md:shrink-0 md:border-r md:border-sidebar-border",
+        // на телефоне панель открывается поверх страницы под верхней строкой
+        isOpen ? "fixed inset-x-0 top-11 bottom-0 z-40 flex" : "hidden",
+      )}
+    >
+      <div className="hidden h-11 shrink-0 items-center border-b border-sidebar-border px-4 md:flex">
         <Link
           href="/"
-          className="rounded-md text-lg font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="rounded-sm font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           Noda
         </Link>
-        <ThemeToggle />
       </div>
 
-      <Link
-        href="/notes/new"
-        className={cn(buttonVariants({ size: "lg" }), "w-full")}
-      >
-        <Plus aria-hidden />
-        Новая заметка
-      </Link>
-
-      <nav aria-label="Разделы">
-        <ul className="flex flex-col gap-0.5">
+      <nav aria-label="Разделы" className="p-2">
+        <ul className="flex flex-col gap-px">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const isActive = pathname === href;
 
@@ -54,21 +49,14 @@ export const Sidebar = () => {
                 <Link
                   href={href}
                   aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "flex h-9 items-center gap-2 rounded-md px-2.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                    isActive
-                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                      : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                  )}
+                  className={sidebarRowClass(isActive)}
                 >
                   <Icon aria-hidden className="size-4" />
                   {label}
                   {href === "/review" && dueCount > 0 && (
-                    <span
-                      aria-label={`К повторению: ${dueCount}`}
-                      className="ml-auto rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums"
-                    >
+                    <span className="ml-auto text-xs font-medium text-link tabular-nums">
                       {dueCount}
+                      <span className="sr-only"> к повторению</span>
                     </span>
                   )}
                 </Link>
@@ -78,22 +66,29 @@ export const Sidebar = () => {
         </ul>
       </nav>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 px-3 pb-3">
         <NoteSearchInput />
         <TagFilter />
       </div>
 
-      <NoteList />
-
-      <div className="mt-auto flex items-center gap-2 border-t border-sidebar-border pt-3">
-        <span
-          className="min-w-0 flex-1 truncate text-sm text-muted-foreground"
-          title={me?.email}
-        >
-          {me?.email ?? "…"}
-        </span>
-        <LogoutButton />
-      </div>
+      <section
+        aria-labelledby="sidebar-notes-title"
+        className="flex min-h-0 flex-1 flex-col border-t border-sidebar-border"
+      >
+        <div className="flex h-10 shrink-0 items-center justify-between pr-2 pl-4">
+          <h2 id="sidebar-notes-title" className="text-xs font-medium text-muted-foreground">
+            Заметки
+          </h2>
+          <Link
+            href="/notes/new"
+            className={cn(buttonVariants({ variant: "ghost", size: "xs" }), "text-muted-foreground")}
+          >
+            <Plus aria-hidden />
+            Новая
+          </Link>
+        </div>
+        <NoteList />
+      </section>
     </aside>
   );
 };

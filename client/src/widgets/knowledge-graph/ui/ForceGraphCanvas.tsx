@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { forceCollide, forceX, forceY } from "d3-force";
 import ForceGraph2D from "react-force-graph-2d";
-import type { ForceGraphMethods, ForceGraphProps } from "react-force-graph-2d";
-import type { GraphNode } from "@/entities/graph";
+import type { ForceGraphMethods, ForceGraphProps, NodeObject } from "react-force-graph-2d";
+import type { GraphViewNode } from "../lib/nodeRadius";
 
 // Обёртка нужна ради ref: через next/dynamic он теряется, а без него нельзя
 // настроить силы и подогнать масштаб под граф
-export default function ForceGraphCanvas(props: ForceGraphProps<GraphNode>) {
-  const graphRef = useRef<ForceGraphMethods<GraphNode> | undefined>(undefined);
+export default function ForceGraphCanvas(props: ForceGraphProps<GraphViewNode>) {
+  const graphRef = useRef<ForceGraphMethods<GraphViewNode> | undefined>(undefined);
   const isFitted = useRef(false);
 
   useEffect(() => {
@@ -17,6 +18,12 @@ export default function ForceGraphCanvas(props: ForceGraphProps<GraphNode>) {
 
     graph.d3Force("charge")?.strength(-180);
     graph.d3Force("link")?.distance(75);
+    // запас вокруг круга под подпись, иначе узлы садятся на чужие названия
+    graph.d3Force("collide", forceCollide<NodeObject<GraphViewNode>>((node) => node.radius + 12));
+    // слабая тяга к центру: без неё цепочки и заметки без связей уезжают к краям,
+    // и после подгонки масштаба основная часть графа становится мелкой
+    graph.d3Force("x", forceX(0).strength(0.06));
+    graph.d3Force("y", forceY(0).strength(0.06));
     graph.d3ReheatSimulation();
     isFitted.current = false;
   }, [props.graphData]);

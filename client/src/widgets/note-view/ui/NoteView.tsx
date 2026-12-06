@@ -51,13 +51,10 @@ export const NoteView = ({ note }: { note: Note }) => {
             Пока ни одна заметка не ссылается на эту.
           </p>
         ) : (
-          <ul className="flex flex-wrap gap-2">
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
             {note.backlinks.map((backlink) => (
               <li key={backlink.id}>
-                <Link
-                  href={`/notes/${backlink.id}`}
-                  className="inline-flex h-8 items-center rounded-md border px-3 text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
+                <Link href={`/notes/${backlink.id}`} className="marker-link">
                   {backlink.title}
                 </Link>
               </li>

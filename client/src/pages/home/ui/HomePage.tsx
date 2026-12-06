@@ -1,137 +1,109 @@
 "use client";
 
 import Link from "next/link";
-import { BrainCircuit } from "lucide-react";
-import { useGraph } from "@/entities/graph";
-import { useNotes } from "@/entities/note";
-import { TagList } from "@/entities/note";
 import { useReviewToday } from "@/entities/card";
-import { useTags } from "@/entities/tag";
+import { TagList, useNotes } from "@/entities/note";
+import { plural } from "@/shared/lib/plural";
 import { cn } from "@/shared/lib/utils";
 import { buttonVariants } from "@/shared/ui/button";
 import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
 
-const RECENT_COUNT = 6;
+const RECENT_COUNT = 8;
 
-const Stat = ({
-  label,
-  value,
-}: {
-  label: string;
-  value: number | undefined;
-}) => (
-  <div className="rounded-xl border bg-card p-4">
-    <dt className="text-sm text-muted-foreground">{label}</dt>
-    <dd className="mt-1 text-3xl font-semibold tabular-nums">
-      {value ?? <Skeleton className="mt-2 h-7 w-10" />}
-    </dd>
-  </div>
-);
+const TodayReview = () => {
+  const { data: cards, isPending, isError } = useReviewToday();
 
-export const HomePage = () => {
-  const notesQuery = useNotes();
-  const tagsQuery = useTags();
-  const graphQuery = useGraph(null);
-  const reviewQuery = useReviewToday();
-  const notes = notesQuery.data;
-  const dueCount = reviewQuery.data?.length ?? 0;
-  // Без данных счётчики остались бы скелетонами навсегда, а блок повторения
-  // врал бы «карточек нет». Поэтому при любой ошибке вместо дашборда одна ошибка
-  const isError = [notesQuery, tagsQuery, graphQuery, reviewQuery].some(
-    (query) => query.isError,
-  );
+  if (isPending) return <Skeleton className="mt-3 h-5 w-72" />;
+
+  // без данных нельзя честно сказать «карточек нет», поэтому показываем ошибку
+  if (isError) return <LoadError what="карточки" className="mt-3" />;
+
+  if (cards.length === 0) {
+    return (
+      <p className="mt-2 text-muted-foreground">
+        Карточек на сегодня нет. Откройте заметку и нажмите «Сгенерировать вопросы».
+      </p>
+    );
+  }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-10 px-8 py-10">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Ваша база знаний</h1>
-        <p className="mt-2 text-muted-foreground">
-          Заметки в markdown, связи через [[ссылки]] и граф, который растёт вместе с ними.
-        </p>
-      </header>
-
-      {isError ? (
-        <LoadError what="данные" />
-      ) : (
-        <>
-          <dl className="grid grid-cols-3 gap-3">
-            <Stat label="Заметок" value={notes?.length} />
-            <Stat label="Связей" value={graphQuery.data?.links.length} />
-            <Stat label="Тегов" value={tagsQuery.data?.length} />
-          </dl>
-
-          <section
-            aria-labelledby="review-title"
-            className="flex items-start gap-4 rounded-xl border p-5"
-          >
-            <BrainCircuit aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div className="flex-1">
-              <h2 id="review-title" className="font-medium">
-                Повторить сегодня
-              </h2>
-              {dueCount > 0 ? (
-                <>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Карточек к повторению: {dueCount}. ИИ оценит ваши ответы.
-                  </p>
-                  <Link
-                    href="/review"
-                    className={cn(buttonVariants({ size: "lg" }), "mt-3")}
-                  >
-                    Начать повторение
-                  </Link>
-                </>
-              ) : (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  На сегодня карточек нет. Откройте заметку и нажмите «Сгенерировать
-                  вопросы».
-                </p>
-              )}
-            </div>
-          </section>
-
-          <section aria-labelledby="recent-title">
-            <h2 id="recent-title" className="mb-3 font-medium">
-              Недавние заметки
-            </h2>
-
-            {notesQuery.isPending && (
-              <div className="flex flex-col gap-2">
-                {Array.from({ length: 4 }, (_, index) => (
-                  <Skeleton key={index} className="h-14 w-full" />
-                ))}
-              </div>
-            )}
-
-            {notes && notes.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                Заметок пока нет.{" "}
-                <Link href="/notes/new" className="text-primary underline underline-offset-4">
-                  Создайте первую
-                </Link>
-                .
-              </p>
-            )}
-
-            {notes && notes.length > 0 && (
-              <ul className="flex flex-col gap-2">
-                {notes.slice(0, RECENT_COUNT).map((note) => (
-                  <li key={note.id}>
-                    <Link
-                      href={`/notes/${note.id}`}
-                      className="flex items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3 transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <span className="truncate font-medium">{note.title}</span>
-                      <TagList tags={note.tags} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
-      )}
-    </div>
+    <>
+      <p className="mt-2 text-muted-foreground">
+        {cards.length}{" "}
+        {plural(cards.length, ["карточка ждёт", "карточки ждут", "карточек ждут"])} ответа.
+        ИИ проверит ответы по тексту заметок.
+      </p>
+      <Link href="/review" className={cn(buttonVariants({ size: "lg" }), "mt-5 px-4")}>
+        Начать повторение
+      </Link>
+    </>
   );
 };
+
+const RecentNotes = () => {
+  const { data: notes, isPending, isError } = useNotes();
+
+  if (isPending) {
+    return (
+      <div className="mt-3 flex flex-col gap-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-8 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  if (isError) return <LoadError what="заметки" className="mt-3" />;
+
+  if (notes.length === 0) {
+    return (
+      <p className="mt-3 text-muted-foreground">
+        Заметок пока нет.{" "}
+        <Link
+          href="/notes/new"
+          className="text-link underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          Создайте первую
+        </Link>
+        .
+      </p>
+    );
+  }
+
+  return (
+    <ul className="-mx-2 mt-2 flex flex-col">
+      {notes.slice(0, RECENT_COUNT).map((note) => (
+        <li key={note.id}>
+          <Link
+            href={`/notes/${note.id}`}
+            className="flex min-h-10 items-center justify-between gap-4 rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <span className="truncate">{note.title}</span>
+            <TagList tags={note.tags} className="hidden shrink-0 flex-nowrap sm:flex" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+// Главная отвечает на вопрос «что делать сегодня»: повторить карточки
+// или вернуться к недавним заметкам. Размер базы виден в строке состояния
+export const HomePage = () => (
+  <div className="mx-auto flex max-w-2xl flex-col gap-14 px-6 py-10 md:px-10 md:py-14">
+    <section aria-labelledby="today-title">
+      <h1 id="today-title" className="text-2xl font-semibold tracking-tight">
+        Сегодня
+      </h1>
+      <TodayReview />
+    </section>
+
+    <section aria-labelledby="recent-title">
+      <h2 id="recent-title" className="text-sm font-medium text-muted-foreground">
+        Недавние заметки
+      </h2>
+      <RecentNotes />
+    </section>
+  </div>
+);

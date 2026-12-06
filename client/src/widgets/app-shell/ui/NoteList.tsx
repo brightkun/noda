@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useFilteredNotes } from "@/features/filter-notes";
-import { cn } from "@/shared/lib/utils";
 import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { sidebarRowClass } from "../lib/sidebarRowClass";
 
 export const NoteList = () => {
   const pathname = usePathname();
@@ -13,27 +13,27 @@ export const NoteList = () => {
 
   if (isPending) {
     return (
-      <div className="flex flex-col gap-2" aria-label="Загрузка заметок">
+      <div className="flex flex-col gap-1.5 px-3" aria-label="Загрузка заметок">
         {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} className="h-8 w-full" />
+          <Skeleton key={index} className="h-7 w-full" />
         ))}
       </div>
     );
   }
 
-  if (isError) return <LoadError what="заметки" />;
+  if (isError) return <LoadError what="заметки" className="px-4" />;
 
   if (notes.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="px-4 text-sm text-muted-foreground">
         {total === 0 ? "Заметок пока нет." : "Ничего не найдено."}
       </p>
     );
   }
 
   return (
-    <nav aria-label="Заметки" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-      <ul className="flex flex-col gap-0.5">
+    <nav aria-label="Заметки" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <ul className="flex flex-col gap-px">
         {notes.map((note) => {
           const href = `/notes/${note.id}`;
           const isActive = pathname === href;
@@ -43,14 +43,9 @@ export const NoteList = () => {
               <Link
                 href={href}
                 aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "block truncate rounded-md px-2.5 py-1.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                  isActive
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                )}
+                className={sidebarRowClass(isActive)}
               >
-                {note.title}
+                <span className="truncate">{note.title}</span>
               </Link>
             </li>
           );

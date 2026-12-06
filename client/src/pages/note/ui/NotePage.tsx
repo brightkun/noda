@@ -21,7 +21,7 @@ export const NotePage = () => {
 
   if (isPending) {
     return (
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 px-8 py-10">
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 px-6 py-10 md:px-10 md:py-14">
         <Skeleton className="h-9 w-2/3" />
         <Skeleton className="h-5 w-1/3" />
         <Skeleton className="mt-4 h-64 w-full" />
@@ -33,7 +33,7 @@ export const NotePage = () => {
     const isNotFound = axios.isAxiosError(error) && error.response?.status === 404;
 
     return (
-      <div className="mx-auto max-w-3xl px-8 py-10">
+      <div className="mx-auto max-w-2xl px-6 py-10 md:px-10 md:py-14">
         {isNotFound ? (
           <p role="alert" className="text-destructive">
             Заметка не найдена
@@ -46,16 +46,17 @@ export const NotePage = () => {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-10">
+    <div className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-10 md:px-10 md:py-14">
       <header className="flex flex-col gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">{note.title}</h1>
+        <h1 className="text-[2rem] leading-tight font-semibold tracking-tight">{note.title}</h1>
         <TagList tags={note.tags} />
         {!isEditing && (
-          <div className="mt-1 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <GenerateQuestionsButton noteId={note.id} />
-            <Button variant="outline" onClick={() => setIsEditing(true)}>
+            <Button variant="ghost" onClick={() => setIsEditing(true)}>
               <Pencil aria-hidden />
-              Редактировать
+              {/* на телефоне только иконка, чтобы ряд кнопок поместился в строку */}
+              <span className="sr-only sm:not-sr-only">Редактировать</span>
             </Button>
             <DeleteNoteButton noteId={note.id} title={note.title} />
           </div>

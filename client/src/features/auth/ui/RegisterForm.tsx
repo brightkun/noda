@@ -81,9 +81,9 @@ export const RegisterForm = () => {
         {isPending ? "Создаю аккаунт…" : "Зарегистрироваться"}
       </Button>
 
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Уже есть аккаунт?{" "}
-        <Link href="/login" className="text-primary underline underline-offset-4">
+        <Link href="/login" className="text-link underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           Войти
         </Link>
       </p>

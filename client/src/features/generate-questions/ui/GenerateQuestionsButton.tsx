@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cardApi } from "@/entities/card";
 import { getErrorMessage } from "@/shared/api/http";
@@ -29,8 +29,8 @@ export const GenerateQuestionsButton = ({ noteId }: { noteId: number }) => {
   });
 
   return (
-    <Button type="button" variant="secondary" onClick={() => mutate()} disabled={isPending}>
-      {isPending ? <Loader2 aria-hidden className="animate-spin" /> : <Sparkles aria-hidden />}
+    <Button type="button" onClick={() => mutate()} disabled={isPending}>
+      {isPending && <Loader2 aria-hidden className="animate-spin" />}
       {isPending ? "ИИ составляет вопросы…" : "Сгенерировать вопросы"}
     </Button>
   );

@@ -83,7 +83,7 @@ export const NoteForm = ({ note, onCancel, onSaved }: NoteFormProps) => {
         <Textarea
           id="note-body"
           rows={18}
-          className="min-h-80 font-mono text-sm leading-relaxed"
+          className="min-h-96 bg-sidebar font-mono text-sm leading-relaxed dark:bg-sidebar"
           placeholder={
             "Пишите в markdown. Ссылка на другую заметку: [[Название]]. Тег: #react"
           }

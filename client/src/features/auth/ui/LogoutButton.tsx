@@ -6,7 +6,7 @@ import { LogOut } from "lucide-react";
 import { authApi } from "@/entities/session";
 import { Button } from "@/shared/ui/button";
 
-export const LogoutButton = () => {
+export const LogoutButton = ({ className }: { className?: string }) => {
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -26,6 +26,7 @@ export const LogoutButton = () => {
       size="icon"
       aria-label="Выйти"
       title="Выйти"
+      className={className}
       onClick={() => mutate()}
       disabled={isPending}
     >

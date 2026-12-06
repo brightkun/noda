@@ -1,9 +1,48 @@
-import { ReactNode } from "react";
-import { Sidebar } from "./Sidebar";
+"use client";
 
-export const AppShell = ({ children }: { children: ReactNode }) => (
-  <div className="flex h-full">
-    <Sidebar />
-    <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
-  </div>
-);
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ReactNode, useState } from "react";
+import { Menu, X } from "lucide-react";
+import { Button } from "@/shared/ui/button";
+import { Sidebar } from "./Sidebar";
+import { StatusBar } from "./StatusBar";
+
+export const AppShell = ({ children }: { children: ReactNode }) => {
+  const pathname = usePathname();
+  // Меню на телефоне открыто, пока мы на той странице, где его открыли:
+  // переход по ссылке закрывает его сам, без useEffect на смену адреса
+  const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null);
+  const isMenuOpen = menuOpenedAt === pathname;
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-11 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-3 md:hidden">
+        <Link
+          href="/"
+          className="rounded-sm font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          Noda
+        </Link>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-expanded={isMenuOpen}
+          aria-controls="app-sidebar"
+          aria-label={isMenuOpen ? "Закрыть меню" : "Открыть меню"}
+          onClick={() => setMenuOpenedAt(isMenuOpen ? null : pathname)}
+        >
+          {isMenuOpen ? <X aria-hidden /> : <Menu aria-hidden />}
+        </Button>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <Sidebar isOpen={isMenuOpen} />
+        <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+      </div>
+
+      <StatusBar />
+    </div>
+  );
+};

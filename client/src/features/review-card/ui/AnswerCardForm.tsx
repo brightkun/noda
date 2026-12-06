@@ -44,6 +44,7 @@ export const AnswerCardForm = ({ cardId, onAnswered }: AnswerCardFormProps) => {
         <Textarea
           id="card-answer"
           rows={6}
+          className="min-h-32"
           autoFocus
           disabled={isPending}
           aria-invalid={!!errors.answer}

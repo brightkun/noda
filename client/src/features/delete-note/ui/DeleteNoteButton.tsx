@@ -43,14 +43,18 @@ export const DeleteNoteButton = ({
   };
 
   return (
+    // редкое и опасное действие: тихая иконка в конце ряда, подтверждение через confirm
     <Button
       type="button"
-      variant="destructive"
+      variant="ghost"
+      size="icon"
+      aria-label="Удалить заметку"
+      title="Удалить заметку"
+      className="ml-auto text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
       onClick={onClick}
       disabled={isPending}
     >
       <Trash2 aria-hidden />
-      Удалить
     </Button>
   );
 };

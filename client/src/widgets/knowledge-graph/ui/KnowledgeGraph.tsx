@@ -8,7 +8,8 @@ import { useGraph } from "@/entities/graph";
 import { useElementSize } from "@/shared/lib/useElementSize";
 import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { colorByTag, GRAPH_PALETTES } from "../lib/graphColors";
+import { colorByTag, GRAPH_PALETTES, graphFontFamily } from "../lib/graphColors";
+import { nodeRadius, type GraphViewNode } from "../lib/nodeRadius";
 
 // Библиотека трогает window, поэтому без SSR
 const ForceGraph2D = dynamic(() => import("./ForceGraphCanvas"), {
@@ -33,17 +34,6 @@ export const KnowledgeGraph = ({ tag }: { tag: string | null }) => {
 
   const palette = GRAPH_PALETTES[resolvedTheme === "light" ? "light" : "dark"];
 
-  // Библиотека мутирует узлы и связи (добавляет x, y), поэтому отдаём копию:
-  // иначе испортим данные в кэше React Query
-  const graphData = useMemo(
-    () =>
-      data && {
-        nodes: data.nodes.map((node) => ({ ...node })),
-        links: data.links.map((link) => ({ ...link })),
-      },
-    [data],
-  );
-
   const neighbors = useMemo(() => {
     const map = new Map<number, Set<number>>();
     for (const node of data?.nodes ?? []) map.set(node.id, new Set());
@@ -53,6 +43,22 @@ export const KnowledgeGraph = ({ tag }: { tag: string | null }) => {
     }
     return map;
   }, [data]);
+
+  // Библиотека мутирует узлы и связи (добавляет x, y), поэтому отдаём копию:
+  // иначе испортим данные в кэше React Query
+  const graphData = useMemo(
+    () =>
+      data && {
+        nodes: data.nodes.map(
+          (node): GraphViewNode => ({
+            ...node,
+            radius: nodeRadius(neighbors.get(node.id)?.size ?? 0),
+          }),
+        ),
+        links: data.links.map((link) => ({ ...link })),
+      },
+    [data, neighbors],
+  );
 
   const isActive = (id: number | undefined) =>
     hoveredId === null ||
@@ -100,31 +106,36 @@ export const KnowledgeGraph = ({ tag }: { tag: string | null }) => {
             if (node.x === undefined || node.y === undefined) return;
 
             const active = isActive(node.id);
-            const degree = neighbors.get(node.id)?.size ?? 0;
-            const radius = 4 + Math.min(degree, 8) * 0.9;
 
             ctx.beginPath();
-            ctx.arc(node.x, node.y, radius, 0, 2 * Math.PI);
+            ctx.arc(node.x, node.y, node.radius, 0, 2 * Math.PI);
             ctx.fillStyle = active
-              ? colorByTag(node.tags[0], palette.node)
+              ? colorByTag(node.tags[0], palette)
               : palette.nodeDim;
             ctx.fill();
 
             // подписи прячем только при сильном отдалении, иначе граф на 15-30 узлов «немой»
             if (globalScale < 0.35 && node.id !== hoveredId) return;
 
-            ctx.font = `${12 / globalScale}px Inter, sans-serif`;
+            ctx.font = `${12 / globalScale}px ${graphFontFamily()}`;
             ctx.textAlign = "center";
             ctx.textBaseline = "top";
+            const labelY = node.y + node.radius + 2 / globalScale;
+
+            // обводка цветом фона стирает линии под текстом, как в Obsidian
+            ctx.lineJoin = "round";
+            ctx.lineWidth = 4 / globalScale;
+            ctx.strokeStyle = palette.background;
+            ctx.strokeText(node.title, node.x, labelY);
+
             ctx.fillStyle = active ? palette.text : palette.textDim;
-            ctx.fillText(node.title, node.x, node.y + radius + 2 / globalScale);
+            ctx.fillText(node.title, node.x, labelY);
           }}
           nodePointerAreaPaint={(node, color, ctx) => {
             if (node.x === undefined || node.y === undefined) return;
 
-            const degree = neighbors.get(node.id)?.size ?? 0;
             ctx.beginPath();
-            ctx.arc(node.x, node.y, 6 + Math.min(degree, 8) * 0.9, 0, 2 * Math.PI);
+            ctx.arc(node.x, node.y, node.radius + 2, 0, 2 * Math.PI);
             ctx.fillStyle = color;
             ctx.fill();
           }}

@@ -67,9 +67,9 @@ export const LoginForm = () => {
         {isPending ? "Вхожу…" : "Войти"}
       </Button>
 
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Нет аккаунта?{" "}
-        <Link href="/register" className="text-primary underline underline-offset-4">
+        <Link href="/register" className="text-link underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           Зарегистрироваться
         </Link>
       </p>

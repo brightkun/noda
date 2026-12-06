@@ -20,7 +20,7 @@ export const NoteSearchInput = () => {
         placeholder="Поиск заметок"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className="h-9 pl-8"
+        className="h-8 pl-8"
       />
     </div>
   );
