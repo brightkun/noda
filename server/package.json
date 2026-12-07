@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nodemon",
     "build": "tsc --noEmit",
-    "db:init": "ts-node src/scripts/initDb.ts",
+    "db:migrate": "ts-node src/scripts/migrate.ts",
     "db:seed": "ts-node src/scripts/seed.ts"
   },
   "type": "commonjs",
