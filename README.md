@@ -88,7 +88,7 @@ create database noda encoding 'UTF8' template template0;
 cd server
 cp .env.example .env     # заполните DB_PASSWORD, JWT_SECRET, DEMO_PASSWORD
 npm install
-npm run db:init          # создаёт таблицы
+npm run db:migrate       # создаёт таблицы, потом применяет новые миграции
 npm run db:seed          # демо-пользователь и 17 заметок из seed-notes/
 npm run dev              # http://localhost:5000
 ```
@@ -130,7 +130,7 @@ client/
   pages/          заглушка (только README): без неё Next примет src/pages за Pages Router
   src/            слои FSD: shared, entities, features, widgets, pages
 server/
-  db/schema.sql
+  db/migrations/  схема БД: NNN_название.sql, применяются по порядку
   src/            route -> controller -> service
 seed-notes/       демо-заметки (название заметки = имя файла)
 docs/             ТЗ и скриншоты

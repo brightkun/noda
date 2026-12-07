@@ -1,3 +1,6 @@
+-- Схема на момент перехода на миграции. Везде if not exists:
+-- на базе, созданной старым db:init, миграция ничего не меняет и данные остаются.
+
 create table if not exists users (
   id serial primary key,
   email text not null unique,
