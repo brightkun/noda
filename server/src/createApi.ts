@@ -2,6 +2,7 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middlewares/errorHandler";
 import { requireAuth } from "./middlewares/requireAuth";
+import healthRouter from "./routes/health.route";
 import authRouter from "./routes/auth.route";
 import notesRouter from "./routes/notes.route";
 import graphRouter from "./routes/graph.route";
@@ -20,6 +21,7 @@ const createApi = () => {
   app.use(express.json());
   app.use(cookieParser());
 
+  app.use("/api/health", healthRouter);
   app.use("/api/auth", authRouter);
 
   // Всё, что ниже, доступно только после входа
