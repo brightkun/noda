@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Sidebar } from "./Sidebar";
@@ -14,6 +14,22 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
   // переход по ссылке закрывает его сам, без useEffect на смену адреса
   const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null);
   const isMenuOpen = menuOpenedAt === pathname;
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Esc закрывает меню и возвращает фокус на кнопку: иначе фокус остался бы
+  // внутри скрытой панели. Подписка на клавиатуру — внешнее событие, тут useEffect к месту
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpenedAt(null);
+      menuButtonRef.current?.focus();
+    };
+
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [isMenuOpen]);
 
   return (
     <div className="flex h-full flex-col">
@@ -25,6 +41,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
           Noda
         </Link>
         <Button
+          ref={menuButtonRef}
           type="button"
           variant="ghost"
           size="icon"
