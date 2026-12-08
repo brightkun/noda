@@ -70,7 +70,23 @@ flowchart LR
 
 **Переименование не рвёт связи.** При смене названия `[[Старое название]]` во всех заметках пользователя заменяется на новое в той же транзакции, что и сохранение ([notes.service.ts](server/src/services/notes.service.ts), [parseNote.ts](server/src/utils/parseNote.ts)). Если что-то упало, не меняется ни одна заметка.
 
-## Запуск
+**Остановка без оборванных запросов.** По SIGTERM сервер перестаёт принимать соединения, дожидается текущих запросов, в том числе ответа AI, и только потом закрывает пул БД ([index.ts](server/src/index.ts)). Keep-alive соединения от прокси Next переживают `server.close()`, поэтому во время остановки ответы идут с `Connection: close`, иначе новые запросы по старым соединениям тянули бы остановку до SIGKILL. В контейнере `node` запускается через `exec` ([Dockerfile](server/Dockerfile)): сигнал получает он, а не `sh`.
+
+## Запуск в Docker
+
+Нужен Docker с Compose.
+
+```bash
+cp server/.env.example server/.env   # заполните JWT_SECRET и DEMO_PASSWORD, DB_* для Docker не нужны
+docker compose up --build            # http://localhost:3000
+docker compose exec server node dist/scripts/seed.js   # демо-пользователь и 17 заметок
+```
+
+Compose поднимает PostgreSQL, сервер и клиент; наружу открыт только порт 3000. Миграции применяются при старте контейнера сервера, до запуска API. База хранится в томе `noda_pgdata`: `docker compose down` её сохраняет, `docker compose down -v` удаляет.
+
+AI: сервер из контейнера ходит в omniroute на хосте (`host.docker.internal:20128`). Для этого omniroute должен слушать не только `127.0.0.1`, а файрвол хоста (например, ufw) должен пропускать подключения из сети Docker на порт 20128. Иначе работает всё, кроме генерации вопросов и оценки ответов.
+
+## Запуск без Docker
 
 Нужны Node.js 20.12 или новее (сервер использует `process.loadEnvFile`) и PostgreSQL.
 
@@ -105,6 +121,8 @@ npm run dev              # http://localhost:5000
 | `OMNIROUTE_MODEL` | модель, например `gemini/gemini-3.1-flash-lite` |
 | `OMNIROUTE_BASE_URL` | по умолчанию `http://localhost:20128/v1` |
 
+Для production `npm run build` компилирует TypeScript в `dist/`, `npm start` запускает `node dist/index.js`, `npm run typecheck` только проверяет типы.
+
 Без `OMNIROUTE_*` всё работает, кроме генерации вопросов и оценки ответов. Совет: закрепляйте конкретную модель. Значение `auto` перебирает провайдеров и бывает медленным.
 
 ### 3. Клиент
@@ -129,11 +147,14 @@ client/
   proxy.ts        пускает на страницы только с кукой сессии
   pages/          заглушка (только README): без неё Next примет src/pages за Pages Router
   src/            слои FSD: shared, entities, features, widgets, pages
+  Dockerfile      сборка standalone, запуск node server.js не от root
 server/
   db/migrations/  схема БД: NNN_название.sql, применяются по порядку
   src/            route -> controller -> service
+  Dockerfile      сборка TS в dist/, в образе только JS и prod-зависимости
 seed-notes/       демо-заметки (название заметки = имя файла)
 docs/             ТЗ и скриншоты
+docker-compose.yml  локальный запуск: postgres, server, client
 ```
 
 ## API

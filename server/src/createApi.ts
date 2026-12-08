@@ -14,9 +14,10 @@ import cardsRouter from "./routes/cards.route";
 const createApi = () => {
   const app = express();
 
-  // Запросы приходят через прокси Next на localhost: доверяем его X-Forwarded-For,
-  // иначе у всех пользователей был бы один IP и общий лимит попыток входа
-  app.set("trust proxy", "loopback");
+  // Запросы приходят через прокси Next: доверяем его X-Forwarded-For, иначе у всех
+  // пользователей был бы один IP и общий лимит попыток входа. Локально Next стоит
+  // на localhost (loopback), в Docker — в частной сети compose (uniquelocal)
+  app.set("trust proxy", ["loopback", "uniquelocal"]);
 
   app.use(express.json());
   app.use(cookieParser());

@@ -1,0 +1,71 @@
+# Локальный запуск всего проекта: docker compose up --build → http://localhost:3000
+# Секреты (JWT_SECRET, DEMO_PASSWORD, OMNIROUTE_*) берутся из server/.env,
+# подключение к базе и адрес omniroute переопределены ниже под Docker.
+# Наружу открыт только порт клиента: браузер ходит на Next, Next проксирует /api/* на server
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: noda
+      POSTGRES_USER: noda
+      # Пароль только для локального запуска: порт базы наружу не открыт
+      POSTGRES_PASSWORD: noda
+    volumes:
+      # С postgres 18 том монтируется в /var/lib/postgresql, а не в .../data
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noda -d noda"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    env_file: server/.env
+    # environment важнее env_file: эти значения перекрывают локальные из server/.env
+    environment:
+      PORT: 5000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: noda
+      DB_USER: noda
+      DB_PASSWORD: noda
+      # omniroute запущен на хосте, а не в контейнере
+      OMNIROUTE_BASE_URL: http://host.docker.internal:20128/v1
+    extra_hosts:
+      # На Linux имя host.docker.internal само не появляется: указываем, что это хост
+      - host.docker.internal:host-gateway
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:5000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    # Ответ AI идёт до 10–20 с: по умолчанию Docker ждёт 10 с и шлёт SIGKILL
+    stop_grace_period: 30s
+
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+      args:
+        # Имя сервиса в сети compose вместо localhost
+        API_URL: http://server:5000
+    ports:
+      - "3000:3000"
+    depends_on:
+      server:
+        condition: service_healthy
+    stop_grace_period: 30s
+
+volumes:
+  pgdata:
