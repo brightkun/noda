@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
     "db:migrate": "ts-node src/scripts/migrate.ts",
-    "db:seed": "ts-node src/scripts/seed.ts"
+    "db:seed": "ts-node src/scripts/seed.ts",
+    "lint": "eslint"
   },
   "type": "commonjs",
   "dependencies": {
@@ -21,13 +22,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.5",
     "@types/pg": "^8.23.1",
+    "eslint": "^10.16.0",
     "nodemon": "^3.1.14",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0"
   }
 }
