@@ -17,5 +17,7 @@ export default defineConfig({
     setupFiles: ["test/setup.ts"],
     // Тесты API делят одну базу и чистят её перед каждым тестом, поэтому файлы идут по очереди
     fileParallelism: false,
+    // vi.spyOn снимается перед каждым тестом сам: шпион на console или fetch не протечёт в соседний тест
+    restoreMocks: true,
   },
 });
