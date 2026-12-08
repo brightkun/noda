@@ -6,7 +6,8 @@ export const errorHandler = (
   err: unknown,
   req: Request,
   res: Response,
-  next: NextFunction,
+  // Не используется, но обязателен: по 4 аргументам Express отличает обработчик ошибок
+  _next: NextFunction,
 ) => {
   if (err instanceof ZodError) {
     return res.status(400).json({
