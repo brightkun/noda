@@ -88,7 +88,7 @@ AI: сервер из контейнера ходит в omniroute на хост
 
 ## Запуск без Docker
 
-Нужны Node.js 20.12 или новее (сервер использует `process.loadEnvFile`) и PostgreSQL.
+Нужны Node.js 22.12 или новее (этого требует Vitest; сам сервер работает с 20.12, где появился `process.loadEnvFile`) и PostgreSQL.
 
 ### 1. База данных
 
@@ -139,6 +139,18 @@ npm run build && npm start
 
 Адрес сервера для прокси задаёт переменная `API_URL` (по умолчанию `http://localhost:5000`). Её читает `next.config.ts` при сборке, поэтому после смены нужно пересобрать клиент.
 
+### 4. Тесты
+
+Vitest в `server/` и `client/`, запуск `npm test`. Тесты API идут через supertest прямо в `createApi()`, без запуска порта, на настоящем PostgreSQL в отдельной базе. Перед тестами её схему обновляет тот же `db:migrate`, а перед каждым тестом API таблицы очищаются. Базу создайте один раз:
+
+```sql
+create database noda_test encoding 'UTF8' template template0;
+```
+
+Подключение берётся из `server/.env`, кроме имени базы: по умолчанию `noda_test`, другое задаёт `TEST_DB_NAME`. Если имя не кончается на `_test`, тесты не запускаются, поэтому рабочую базу они очистить не могут.
+
+`npm run lint` и `npm run typecheck` есть в обеих папках. CI (`.github/workflows/ci.yml`) на каждый PR и push в `main` гоняет lint, typecheck, тесты (сервер с PostgreSQL в service container) и сборку клиента. Смержить PR в `main` можно только с зелёным CI.
+
 ## Структура
 
 ```
@@ -151,10 +163,12 @@ client/
 server/
   db/migrations/  схема БД: NNN_название.sql, применяются по порядку
   src/            route -> controller -> service
+  test/           Vitest: unit/ чистые функции, api/ запросы к createApi() на базе *_test
   Dockerfile      сборка TS в dist/, в образе только JS и prod-зависимости
 seed-notes/       демо-заметки (название заметки = имя файла)
 docs/             ТЗ и скриншоты
 docker-compose.yml  локальный запуск: postgres, server, client
+.github/workflows/  CI: lint, typecheck, тесты, сборка
 ```
 
 ## API

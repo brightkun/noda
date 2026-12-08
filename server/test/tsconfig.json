@@ -1,0 +1,10 @@
+{
+  // Только для проверки типов тестов (npm run typecheck). Сборка в dist/ идёт по ../tsconfig.json,
+  // поэтому тесты в образ не попадают
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true
+  },
+  "include": ["../src", ".", "../vitest.config.mts"]
+}
