@@ -1,0 +1,21 @@
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    include: ["test/**/*.test.ts"],
+    // Перекрывают server/.env: process.loadEnvFile() не трогает уже заданные переменные.
+    // Логин и пароль БД остаются из .env (локально) или из окружения (CI)
+    env: {
+      DB_NAME: process.env.TEST_DB_NAME ?? "noda_test",
+      JWT_SECRET: "test-secret",
+      // Настоящий шлюз в тестах не вызывается: fetch подменяется, адрес заведомо несуществующий
+      OMNIROUTE_API_KEY: "test-key",
+      OMNIROUTE_MODEL: "test-model",
+      OMNIROUTE_BASE_URL: "http://omniroute.invalid/v1",
+    },
+    globalSetup: ["test/globalSetup.ts"],
+    setupFiles: ["test/setup.ts"],
+    // Тесты API делят одну базу и чистят её перед каждым тестом, поэтому файлы идут по очереди
+    fileParallelism: false,
+  },
+});
