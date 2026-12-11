@@ -11,6 +11,9 @@ export const authApi = {
   register: async (credentials: Credentials) =>
     (await http.post<User>("/auth/register", credentials)).data,
 
+  // Временный пользователь с заметками-примерами, удаляется через сутки
+  demo: async () => (await http.post<User>("/auth/demo")).data,
+
   logout: async () => {
     await http.post("/auth/logout");
   },

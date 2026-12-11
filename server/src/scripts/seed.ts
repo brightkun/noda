@@ -1,12 +1,9 @@
 import "../config/env";
-import { readdirSync, readFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
-import { join } from "node:path";
 import { pool } from "../plugins/pg";
 import { DEMO_USER_ID } from "../config/demo";
 import { createNote, updateNote } from "../services/notes.service";
-
-const SEED_DIR = join(__dirname, "../../../seed-notes");
+import { readSeedNotes } from "../utils/readSeedNotes";
 
 const run = async () => {
   // Пароль демо-пользователя берём из DEMO_PASSWORD. Без него в password_hash
@@ -24,13 +21,10 @@ const run = async () => {
     "select setval(pg_get_serial_sequence('users', 'id'), greatest((select max(id) from users), 1))",
   );
 
-  const files = readdirSync(SEED_DIR).filter((file) => file.endsWith(".md"));
+  const notes = readSeedNotes();
 
   // Порядок не важен: входящие связи пересчитываются при сохранении каждой заметки
-  for (const file of files) {
-    const title = file.replace(/\.md$/, "");
-    const body = readFileSync(join(SEED_DIR, file), "utf-8");
-
+  for (const { title, body } of notes) {
     const { rows } = await pool.query<{ id: number }>(
       "select id from notes where user_id = $1 and title = $2",
       [DEMO_USER_ID, title],
@@ -44,7 +38,7 @@ const run = async () => {
     }
   }
 
-  console.log(`Сид: ${files.length} заметок`);
+  console.log(`Сид: ${notes.length} заметок`);
   await pool.end();
 };
 

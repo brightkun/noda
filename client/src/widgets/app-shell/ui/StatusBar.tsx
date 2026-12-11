@@ -37,8 +37,9 @@ export const StatusBar = () => {
       </span>
 
       <div className="ml-auto flex min-w-0 items-center gap-1">
+        {/* У песочницы email вида demo-<uuid>@noda.invalid: показывать его незачем */}
         <span className="hidden truncate pr-2 sm:inline" title={me?.email}>
-          {me?.email}
+          {me?.expiresAt ? "Демо-аккаунт" : me?.email}
         </span>
         <ThemeToggle className="size-7" />
         <LogoutButton className="size-7" />

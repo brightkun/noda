@@ -271,6 +271,33 @@ export const updateNote = async (
   }
 };
 
+// Пачка заметок в уже открытой транзакции (песочница). Сначала вставляем все,
+// потом собираем связи: [[ссылка]] может вести на заметку, которая идёт в списке позже
+export const insertNotes = async (
+  client: PoolClient,
+  userId: number,
+  notes: NoteInput[],
+) => {
+  const saved: SavedNote[] = [];
+
+  for (const input of notes) {
+    const { rows } = await client.query<SavedNote>(
+      `insert into notes (user_id, title, body) values ($1, $2, $3)
+       returning id, title, body`,
+      [userId, input.title, input.body],
+    );
+    const note = rows[0];
+
+    if (!note) throw new Error("Заметка не создалась");
+
+    saved.push(note);
+  }
+
+  for (const note of saved) {
+    await saveRelations(client, userId, note);
+  }
+};
+
 export const deleteNote = async (userId: number, id: number) => {
   const { rowCount } = await pool.query(
     "delete from notes where id = $1 and user_id = $2",
