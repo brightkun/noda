@@ -60,7 +60,9 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
 
       <div className="flex min-h-0 flex-1">
         <Sidebar isOpen={isMenuOpen} />
-        <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+        {/* wrap-break-word переносит слово длиннее строки (URL, имя переменной в ответе AI),
+            иначе на телефоне main прокручивается вбок. Наследуется; код в pre не трогает */}
+        <main className="min-w-0 flex-1 overflow-y-auto wrap-break-word">{children}</main>
       </div>
 
       <StatusBar />
