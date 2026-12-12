@@ -14,7 +14,8 @@ const DUMMY_HASH = bcrypt.hashSync("noda-dummy-password", BCRYPT_ROUNDS);
 
 const INVALID_CREDENTIALS = "Неверный email или пароль";
 
-export type PublicUser = { id: number; email: string };
+// expiresAt есть только у песочницы (E1), у обычного пользователя null
+export type PublicUser = { id: number; email: string; expiresAt: Date | null };
 
 type UserWithHash = PublicUser & { passwordHash: string };
 
@@ -23,7 +24,8 @@ export const register = async (input: RegisterInput): Promise<PublicUser> => {
 
   try {
     const { rows } = await pool.query<PublicUser>(
-      "insert into users (email, password_hash) values ($1, $2) returning id, email",
+      `insert into users (email, password_hash) values ($1, $2)
+       returning id, email, expires_at as "expiresAt"`,
       [input.email, passwordHash],
     );
     const user = rows[0];
@@ -41,7 +43,8 @@ export const register = async (input: RegisterInput): Promise<PublicUser> => {
 
 export const login = async (input: LoginInput): Promise<PublicUser> => {
   const { rows } = await pool.query<UserWithHash>(
-    'select id, email, password_hash as "passwordHash" from users where email = $1',
+    `select id, email, expires_at as "expiresAt", password_hash as "passwordHash"
+     from users where email = $1`,
     [input.email],
   );
   const user = rows[0];
@@ -57,12 +60,12 @@ export const login = async (input: LoginInput): Promise<PublicUser> => {
     throw apiError.unauthorized(INVALID_CREDENTIALS);
   }
 
-  return { id: user.id, email: user.email };
+  return { id: user.id, email: user.email, expiresAt: user.expiresAt };
 };
 
 export const getUser = async (userId: number): Promise<PublicUser> => {
   const { rows } = await pool.query<PublicUser>(
-    "select id, email from users where id = $1",
+    'select id, email, expires_at as "expiresAt" from users where id = $1',
     [userId],
   );
   const user = rows[0];
@@ -73,10 +76,10 @@ export const getUser = async (userId: number): Promise<PublicUser> => {
   return user;
 };
 
-export const signSession = (userId: number): string =>
+export const signSession = (userId: number, ttlSeconds = SESSION_TTL_SECONDS): string =>
   jwt.sign({}, JWT_SECRET, {
     subject: String(userId),
-    expiresIn: SESSION_TTL_SECONDS,
+    expiresIn: ttlSeconds,
     algorithm: "HS256",
   });
 

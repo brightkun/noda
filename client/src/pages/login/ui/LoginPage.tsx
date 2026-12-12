@@ -1,6 +1,6 @@
 "use client";
 
-import { LoginForm } from "@/features/auth";
+import { DemoLoginButton, LoginForm } from "@/features/auth";
 
 export const LoginPage = () => (
   <div className="flex flex-col gap-8">
@@ -12,5 +12,8 @@ export const LoginPage = () => (
       </p>
     </header>
     <LoginForm />
+    <div className="border-t pt-6">
+      <DemoLoginButton />
+    </div>
   </div>
 );

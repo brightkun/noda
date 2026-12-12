@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
+import { SandboxBanner } from "./SandboxBanner";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 
@@ -53,6 +54,9 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
           {isMenuOpen ? <X aria-hidden /> : <Menu aria-hidden />}
         </Button>
       </header>
+
+      {/* Под шапкой телефона: открытое меню (fixed top-11) накрывает плашку, а не кнопку меню */}
+      <SandboxBanner />
 
       <div className="flex min-h-0 flex-1">
         <Sidebar isOpen={isMenuOpen} />

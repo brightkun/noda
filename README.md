@@ -41,7 +41,7 @@ flowchart LR
   end
 
   subgraph API["Express"]
-    AUTH["/api/auth<br/>register · login · logout · me<br/>лимит попыток входа"]
+    AUTH["/api/auth<br/>register · login · logout · me · demo<br/>лимиты по IP"]
     REQ["requireAuth<br/>JWT из куки → req.userId"]
     ROUTES["notes · graph · tags · review · cards<br/>route → controller → service"]
   end
@@ -136,6 +136,8 @@ npm run build && npm start
 ```
 
 Откройте http://localhost:3000 и войдите как `demo@noda.local` с паролем из `DEMO_PASSWORD` или зарегистрируйтесь: новый пользователь начинает с пустой базы.
+
+Кнопка «Попробовать без регистрации» на странице входа создаёт песочницу: временного пользователя с копией 17 заметок из `seed-notes/`. Войти в неё повторно по паролю нельзя, через 24 часа сервер удаляет её вместе с данными (проверка при старте и раз в час). С одного IP не больше 5 песочниц в час.
 
 Адрес сервера для прокси задаёт переменная `API_URL` (по умолчанию `http://localhost:5000`). Её читает `next.config.ts` при сборке, поэтому после смены нужно пересобрать клиент.
 
