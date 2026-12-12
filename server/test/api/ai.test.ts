@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import createApi from "../../src/createApi";
 import { pool } from "../../src/plugins/pg";
 import { resetDb } from "../db";
+import { gatewayReply } from "../gateway";
 import { registerUser } from "../users";
 
 const app = createApi();
@@ -14,13 +15,6 @@ beforeEach(async () => {
 
 // Адрес и ключ из test.env в vitest.config.mts
 const GATEWAY_URL = "http://omniroute.invalid/v1/chat/completions";
-
-// Ответ шлюза в формате OpenAI chat/completions
-const gatewayReply = (content: string) =>
-  new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
-    status: 200,
-    headers: { "Content-Type": "application/json" },
-  });
 
 // string — текст ответа модели, Response — ответ шлюза как есть, Error — сеть недоступна
 type Reply = string | Response | Error;

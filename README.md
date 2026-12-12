@@ -43,7 +43,7 @@ flowchart LR
   subgraph API["Express"]
     AUTH["/api/auth<br/>register · login · logout · me · demo<br/>лимиты по IP"]
     REQ["requireAuth<br/>JWT из куки → req.userId"]
-    ROUTES["notes · graph · tags · review · cards<br/>route → controller → service"]
+    ROUTES["notes · graph · tags · review · cards<br/>route → controller → service<br/>лимиты AI по userId"]
   end
 
   subgraph Data["Данные"]
@@ -180,14 +180,15 @@ docker-compose.yml  локальный запуск: postgres, server, client
 | Метод | Путь | Что делает |
 |---|---|---|
 | GET | `/health` | `{ status: "ok" }`, если сервер видит БД; иначе 503 |
-| POST | `/auth/register` | `{ email, password }` → пользователь и кука сессии; 409, если email занят |
+| POST | `/auth/register` | `{ email, password }` → пользователь и кука сессии; 409, если email занят; 429 после 5 попыток за час с одного IP |
 | POST | `/auth/login` | `{ email, password }` → пользователь и кука; 401; 429 после 10 неудачных попыток за 15 минут |
 | POST | `/auth/logout` | стирает куку |
+| POST | `/auth/demo` | создаёт песочницу на 24 часа → пользователь и кука; 429 после 5 песочниц за час с одного IP |
 | GET | `/auth/me` | текущий пользователь или 401 |
 | GET | `/notes?tag=`, `/notes/:id` | список с тегами; заметка с исходящими и входящими ссылками |
 | POST, PUT, DELETE | `/notes`, `/notes/:id` | создать, изменить, удалить |
 | GET | `/graph?tag=` | `{ nodes, links }` в формате `react-force-graph` |
 | GET | `/tags` | теги с числом заметок |
-| POST | `/notes/:id/questions` | AI создаёт карточки по заметке |
+| POST | `/notes/:id/questions` | AI создаёт карточки по заметке; 429 после 10 генераций за час у пользователя |
 | GET | `/review/today` | карточки, срок которых наступил |
-| POST | `/cards/:id/answer` | `{ answer }` → `{ score, feedback, correctAnswer, nextDueAt }` |
+| POST | `/cards/:id/answer` | `{ answer }` → `{ score, feedback, correctAnswer, nextDueAt }`; 429 после 60 проверок за час у пользователя |

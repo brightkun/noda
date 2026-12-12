@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import createApi from "../../src/createApi";
 import { pool } from "../../src/plugins/pg";
 import { resetDb } from "../db";
-import { PASSWORD, registerUser, sessionCookie } from "../users";
+import { PASSWORD, registerUser, sessionCookie, uniqueIp } from "../users";
 
 const app = createApi();
 
@@ -33,6 +33,7 @@ describe("регистрация", () => {
 
     const res = await request(app)
       .post("/api/auth/register")
+      .set("X-Forwarded-For", uniqueIp())
       .send({ email: "  ANN@noda.TEST ", password: PASSWORD });
 
     expect(res.status).toBe(409);
@@ -50,10 +51,13 @@ describe("регистрация", () => {
     const wrongPassword = "wrong-horse-battery";
 
     // Все ветки входа и регистрации, включая ошибки: в них логирование вероятнее всего
+    const register = (email: string) =>
+      request(app).post("/api/auth/register").set("X-Forwarded-For", uniqueIp()).send({ email, password: PASSWORD });
+
     const responses = [
-      await request(app).post("/api/auth/register").send({ email: "ann@noda.test", password: PASSWORD }),
-      await request(app).post("/api/auth/register").send({ email: "ann@noda.test", password: PASSWORD }),
-      await request(app).post("/api/auth/register").send({ email: "не email", password: PASSWORD }),
+      await register("ann@noda.test"),
+      await register("ann@noda.test"),
+      await register("не email"),
       await request(app).post("/api/auth/login").send({ email: "ann@noda.test", password: PASSWORD }),
       await request(app).post("/api/auth/login").send({ email: "ann@noda.test", password: wrongPassword }),
       await request(app).post("/api/auth/login").send({ email: "bob@noda.test", password: wrongPassword }),
@@ -109,6 +113,7 @@ describe("вход", () => {
   it("регистрация тоже ставит куку с HttpOnly", async () => {
     const res = await request(app)
       .post("/api/auth/register")
+      .set("X-Forwarded-For", uniqueIp())
       .send({ email: "ann@noda.test", password: PASSWORD });
 
     expect(res.status).toBe(201);
