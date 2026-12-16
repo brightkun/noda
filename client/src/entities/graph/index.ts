@@ -11,3 +11,4 @@ export {
 } from "./lib/tagColors";
 export { useGraphPalette } from "./lib/useGraphPalette";
 export { GraphCanvas } from "./ui/GraphCanvas";
+export { localSubgraph } from "./lib/subgraph";

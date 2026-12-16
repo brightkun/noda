@@ -11,6 +11,7 @@ import { NoteForm } from "@/features/save-note";
 import { Button } from "@/shared/ui/button";
 import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { LocalGraph } from "@/widgets/local-graph";
 import { NoteView } from "@/widgets/note-view";
 
 export const NotePage = () => {
@@ -70,7 +71,10 @@ export const NotePage = () => {
           onSaved={() => setIsEditing(false)}
         />
       ) : (
-        <NoteView note={note} />
+        <>
+          <NoteView note={note} />
+          <LocalGraph noteId={note.id} />
+        </>
       )}
     </div>
   );

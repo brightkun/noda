@@ -8,7 +8,10 @@ import type { GraphViewNode } from "../lib/nodeRadius";
 
 // Обёртка нужна ради ref: через next/dynamic он теряется, а без него нельзя
 // настроить силы и подогнать масштаб под граф
-export default function ForceGraphCanvas(props: ForceGraphProps<GraphViewNode>) {
+export default function ForceGraphCanvas({
+  fitPadding = 90,
+  ...props
+}: ForceGraphProps<GraphViewNode> & { fitPadding?: number }) {
   const graphRef = useRef<ForceGraphMethods<GraphViewNode> | undefined>(undefined);
   const isFitted = useRef(false);
 
@@ -36,7 +39,7 @@ export default function ForceGraphCanvas(props: ForceGraphProps<GraphViewNode>) 
       onEngineStop={() => {
         if (isFitted.current) return;
         isFitted.current = true;
-        graphRef.current?.zoomToFit(400, 90);
+        graphRef.current?.zoomToFit(400, fitPadding);
       }}
     />
   );
