@@ -1,0 +1,96 @@
+# Автодеплой: после merge в main собирает образы, кладёт их в GHCR с тегом
+# коммита и по SSH обновляет сервер, затем проверяет /api/health через nginx.
+# Настройка сервера и репозитория — deploy/README.md.
+# Пока переменная DEPLOY_HOST не задана, job deploy пропускается (сервера ещё нет).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # Ручной запуск: передеплоить текущий main (например, после правки .env)
+  workflow_dispatch:
+
+# Деплои идут строго по очереди и не отменяют друг друга:
+# оборванный docker compose up оставил бы сервер наполовину обновлённым
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Сервер на ARM (Oracle Ampere): собираем на ARM-раннере, без эмуляции QEMU.
+    # Для публичного репозитория раннер бесплатный
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [server, client]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          # Контекст — корень репозитория, как в docker-compose.yml
+          context: .
+          file: ${{ matrix.app }}/Dockerfile
+          platforms: linux/arm64
+          push: true
+          # Тег = полный sha: по нему deploy.sh разворачивает и откатывает
+          tags: |
+            ghcr.io/brightkun/noda-${{ matrix.app }}:${{ github.sha }}
+            ghcr.io/brightkun/noda-${{ matrix.app }}:latest
+          # Кеш слоёв в GitHub Actions: без изменений в package-lock npm ci не повторяется
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  deploy:
+    needs: build
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ vars.DEPLOY_HOST }}
+      SSH_USER: ${{ vars.DEPLOY_USER }}
+      DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SSH-ключ
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          # Отпечаток сервера проверяется: ssh-keyscan в CI поверил бы и подменённому хосту
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # Compose и скрипты берутся из того же коммита, что и образы
+      - name: Файлы на сервер
+        run: |
+          scp deploy/docker-compose.prod.yml "$SSH_USER@$SSH_HOST:/opt/noda/docker-compose.yml"
+          scp deploy/deploy.sh deploy/backup.sh "$SSH_USER@$SSH_HOST:/opt/noda/"
+
+      - name: docker compose pull и up
+        # sha подставляется здесь, на раннере, так и задумано
+        run: |
+          # shellcheck disable=SC2029
+          ssh "$SSH_USER@$SSH_HOST" "/opt/noda/deploy.sh $GITHUB_SHA"
+
+      # Через nginx и HTTPS, как ходит браузер: заодно проверяются сертификат и прокси
+      - name: Проверка /api/health
+        run: |
+          curl -fsS --retry 10 --retry-delay 5 --retry-all-errors \
+            "https://$DOMAIN/api/health"
