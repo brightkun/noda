@@ -1,6 +1,6 @@
 import { pool } from "../plugins/pg";
 import { apiError } from "../utils/apiError";
-import { nextIntervalDays } from "../utils/ladder";
+import { nextSm2 } from "../utils/sm2";
 import { withTransaction } from "../utils/withTransaction";
 import { askJson } from "./ai.service";
 import { gradeOutputSchema, questionsOutputSchema } from "../schemas/cards.schema";
@@ -35,7 +35,9 @@ type CardForAnswer = {
   id: number;
   question: string;
   answer: string;
+  repetitions: number;
   intervalDays: number;
+  ease: number;
   noteTitle: string;
   noteBody: string;
 };
@@ -106,7 +108,7 @@ export const answerCard = async (
   studentAnswer: string,
 ): Promise<AnswerResult> => {
   const { rows } = await pool.query<CardForAnswer>(
-    `select c.id, c.question, c.answer, c.interval_days as "intervalDays",
+    `select c.id, c.question, c.answer, c.repetitions, c.interval_days as "intervalDays", c.ease,
             n.title as "noteTitle", n.body as "noteBody"
      from cards c
      join notes n on n.id = c.note_id
@@ -130,14 +132,15 @@ export const answerCard = async (
     },
   ]);
 
-  const intervalDays = nextIntervalDays(card.intervalDays, score);
+  const next = nextSm2(card, score);
 
   const { rows: updated } = await pool.query<{ dueAt: Date }>(
     `update cards
-     set interval_days = $3, due_at = now() + make_interval(days => $3)
+     set repetitions = $3, interval_days = $4, ease = $5,
+         due_at = now() + make_interval(days => $4)
      where id = $1 and user_id = $2
      returning due_at as "dueAt"`,
-    [cardId, userId, intervalDays],
+    [cardId, userId, next.repetitions, next.intervalDays, next.ease],
   );
   const nextDueAt = updated[0]?.dueAt;
 

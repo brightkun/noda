@@ -152,15 +152,21 @@ describe("генерация вопросов", () => {
 
 describe("проверка ответа на карточку", () => {
   const cardState = async (cardId: number | undefined) => {
-    const { rows } = await pool.query<{ intervalDays: number; dueAt: Date }>(
-      'select interval_days as "intervalDays", due_at as "dueAt" from cards where id = $1',
+    const { rows } = await pool.query<{
+      repetitions: number;
+      intervalDays: number;
+      ease: number;
+      dueAt: Date;
+    }>(
+      `select repetitions, interval_days as "intervalDays", ease, due_at as "dueAt"
+       from cards where id = $1`,
       [cardId],
     );
 
     return rows[0];
   };
 
-  it("оценка от AI сдвигает карточку по лестнице интервалов", async () => {
+  it("оценка от AI сдвигает карточку по SM-2", async () => {
     const { agent, cardId } = await setup();
     const fetchMock = mockGateway(JSON.stringify({ score: 4, feedback: "Верно, но кратко" }));
 
@@ -169,7 +175,27 @@ describe("проверка ответа на карточку", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ score: 4, feedback: "Верно, но кратко", correctAnswer: "Старый ответ" });
     expect(sentRequest(fetchMock, 0).body.messages[1]?.content).toContain("Функция и её окружение");
-    expect((await cardState(cardId))?.intervalDays).toBe(1);
+    expect(await cardState(cardId)).toMatchObject({ repetitions: 1, intervalDays: 1, ease: 2.5 });
+  });
+
+  it("серия ответов 5, 5, 5 сохраняет SM-2 в базе: 1, 6, 16 дней", async () => {
+    const { agent, cardId } = await setup();
+    const intervals: number[] = [];
+
+    for (let i = 0; i < 3; i += 1) {
+      mockGateway(JSON.stringify({ score: 5, feedback: "Отлично" }));
+      const res = await agent.post(`/api/cards/${cardId}/answer`).send({ answer: "Ответ" });
+      expect(res.status).toBe(200);
+
+      const state = await cardState(cardId);
+      intervals.push(state?.intervalDays ?? -1);
+      // due_at сдвинут ровно на интервал от момента ответа
+      const days = ((state?.dueAt.getTime() ?? 0) - Date.now()) / 86_400_000;
+      expect(days).toBeCloseTo(state?.intervalDays ?? -1, 1);
+    }
+
+    expect(intervals).toEqual([1, 6, 16]);
+    expect((await cardState(cardId))?.repetitions).toBe(3);
   });
 
   it.each(failures)("%s: 502, карточка не меняется", async (_name, makeReplies) => {
