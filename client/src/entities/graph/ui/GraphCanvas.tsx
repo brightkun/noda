@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import { useTheme } from "next-themes";
 import type { GraphData } from "../model/types";
-import { colorByTag, GRAPH_PALETTES, graphFontFamily } from "../lib/graphColors";
+import { graphFontFamily, groupColor } from "../lib/graphColors";
 import { buildNeighbors, linkEndId } from "../lib/neighbors";
 import { nodeRadius, type GraphViewNode } from "../lib/nodeRadius";
+import { colorGroup, type TagColoring } from "../lib/tagColors";
+import { useGraphPalette } from "../lib/useGraphPalette";
 
 // Библиотека трогает window, поэтому без SSR
 const ForceGraph2D = dynamic(() => import("./ForceGraphCanvas"), {
@@ -18,15 +19,23 @@ type GraphCanvasProps = {
   width: number;
   height: number;
   onNodeClick: (id: number) => void;
+  coloring: TagColoring;
+  // группа цвета из легенды: её узлы яркие, остальные приглушены, но кликабельны
+  highlightedGroup?: number | null;
 };
 
 // Общий движок графа: узлы, подписи, цвета и подсветка соседей.
 // Загрузку, пустое состояние и переходы решает тот, кто его встраивает
-export const GraphCanvas = ({ data, width, height, onNodeClick }: GraphCanvasProps) => {
-  const { resolvedTheme } = useTheme();
+export const GraphCanvas = ({
+  data,
+  width,
+  height,
+  onNodeClick,
+  coloring,
+  highlightedGroup = null,
+}: GraphCanvasProps) => {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
-
-  const palette = GRAPH_PALETTES[resolvedTheme === "light" ? "light" : "dark"];
+  const palette = useGraphPalette();
 
   const neighbors = useMemo(() => buildNeighbors(data.nodes, data.links), [data]);
 
@@ -38,17 +47,30 @@ export const GraphCanvas = ({ data, width, height, onNodeClick }: GraphCanvasPro
         (node): GraphViewNode => ({
           ...node,
           radius: nodeRadius(neighbors.get(node.id)?.size ?? 0),
+          group: colorGroup(node.tags, coloring),
         }),
       ),
       links: data.links.map((link) => ({ ...link })),
     }),
-    [data, neighbors],
+    [data, neighbors, coloring],
   );
 
-  const isActive = (id: number | undefined) =>
-    hoveredId === null ||
-    id === hoveredId ||
-    (id !== undefined && neighbors.get(hoveredId)?.has(id) === true);
+  const groupById = useMemo(
+    () => new Map(graphData.nodes.map((node) => [node.id, node.group])),
+    [graphData],
+  );
+
+  // Наведение важнее подсветки из легенды: показывает соседей узла под курсором,
+  // даже если он сейчас приглушён
+  const isActive = (id: number | undefined) => {
+    if (hoveredId !== null) {
+      return id === hoveredId || (id !== undefined && neighbors.get(hoveredId)?.has(id) === true);
+    }
+    if (highlightedGroup !== null) {
+      return id !== undefined && groupById.get(id) === highlightedGroup;
+    }
+    return true;
+  };
 
   return (
     <ForceGraph2D
@@ -77,7 +99,7 @@ export const GraphCanvas = ({ data, width, height, onNodeClick }: GraphCanvasPro
 
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.radius, 0, 2 * Math.PI);
-        ctx.fillStyle = active ? colorByTag(node.tags[0], palette) : palette.nodeDim;
+        ctx.fillStyle = active ? groupColor(node.group, palette) : palette.nodeDim;
         ctx.fill();
 
         // подписи прячем только при сильном отдалении, иначе граф на 15-30 узлов «немой»
