@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Size = { width: number; height: number };
 
-// Размер элемента нужен канвасу графа: он сам размер контейнера не знает
+// Размер элемента нужен канвасу графа: он сам размер контейнера не знает.
+// Callback ref, а не useRef: элемент может появиться позже первого рендера
+// (например, блок связей сначала пуст), и наблюдатель должен подключиться к нему
 export const useElementSize = <T extends HTMLElement>() => {
-  const ref = useRef<T>(null);
+  const [element, setElement] = useState<T | null>(null);
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
 
   useEffect(() => {
-    const element = ref.current;
     if (!element) return;
 
     const observer = new ResizeObserver(([entry]) => {
@@ -21,7 +22,7 @@ export const useElementSize = <T extends HTMLElement>() => {
 
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [element]);
 
-  return { ref, size };
+  return { ref: setElement, size };
 };

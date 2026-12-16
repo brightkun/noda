@@ -22,6 +22,11 @@ type GraphCanvasProps = {
   coloring: TagColoring;
   // группа цвета из легенды: её узлы яркие, остальные приглушены, но кликабельны
   highlightedGroup?: number | null;
+  // заметка, вокруг которой построен локальный граф: обводится кольцом
+  centerId?: number | null;
+  // встроенный в страницу граф: без масштаба и сдвига, иначе колесо и свайп
+  // крутят граф вместо страницы; крупнее 2× не увеличиваем, когда узлов мало
+  compact?: boolean;
 };
 
 // Общий движок графа: узлы, подписи, цвета и подсветка соседей.
@@ -33,6 +38,8 @@ export const GraphCanvas = ({
   onNodeClick,
   coloring,
   highlightedGroup = null,
+  centerId = null,
+  compact = false,
 }: GraphCanvasProps) => {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const palette = useGraphPalette();
@@ -48,11 +55,13 @@ export const GraphCanvas = ({
           ...node,
           radius: nodeRadius(neighbors.get(node.id)?.size ?? 0),
           group: colorGroup(node.tags, coloring),
+          // центр локального графа закреплён в начале координат, соседи раскладываются вокруг
+          ...(node.id === centerId && { fx: 0, fy: 0 }),
         }),
       ),
       links: data.links.map((link) => ({ ...link })),
     }),
-    [data, neighbors, coloring],
+    [data, neighbors, coloring, centerId],
   );
 
   const groupById = useMemo(
@@ -79,6 +88,10 @@ export const GraphCanvas = ({
       graphData={graphData}
       backgroundColor="rgba(0,0,0,0)"
       cooldownTicks={120}
+      fitPadding={compact ? 40 : 90}
+      {...(compact && { maxZoom: 2 })}
+      enableZoomInteraction={!compact}
+      enablePanInteraction={!compact}
       nodeLabel={() => ""}
       linkColor={(link) =>
         isActive(linkEndId(link.source)) && isActive(linkEndId(link.target))
@@ -101,6 +114,14 @@ export const GraphCanvas = ({
         ctx.arc(node.x, node.y, node.radius, 0, 2 * Math.PI);
         ctx.fillStyle = active ? groupColor(node.group, palette) : palette.nodeDim;
         ctx.fill();
+
+        if (node.id === centerId) {
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, node.radius + 3 / globalScale, 0, 2 * Math.PI);
+          ctx.lineWidth = 2 / globalScale;
+          ctx.strokeStyle = palette.text;
+          ctx.stroke();
+        }
 
         // подписи прячем только при сильном отдалении, иначе граф на 15-30 узлов «немой»
         if (globalScale < 0.35 && node.id !== hoveredId) return;
