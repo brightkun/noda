@@ -10,6 +10,7 @@ export type GraphPalette = {
   link: string;
   linkDim: string;
   linkActive: string;
+  // цвета 6 самых частых тегов по порядку частоты; узлы остальных тегов серые (node)
   tags: readonly string[];
 };
 
@@ -23,8 +24,9 @@ export const GRAPH_PALETTES: Record<"dark" | "light", GraphPalette> = {
     link: "rgba(213, 216, 222, 0.22)",
     linkDim: "rgba(213, 216, 222, 0.05)",
     linkActive: "#e0ae4f",
-    // приглушённые цвета подсветки синтаксиса, как в тёмных темах IDE
-    tags: ["#e0ae4f", "#5fb8b2", "#7aa2e8", "#8cc46f", "#e07f9f"],
+    // синий и оранжевый первыми: их различают и при нарушении цветовосприятия.
+    // Первые три цвета различимы попарно и при дальтонизме, у 4–6 опора на легенду
+    tags: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"],
   },
   light: {
     background: "#ffffff",
@@ -35,22 +37,13 @@ export const GRAPH_PALETTES: Record<"dark" | "light", GraphPalette> = {
     link: "rgba(30, 34, 39, 0.22)",
     linkDim: "rgba(30, 34, 39, 0.05)",
     linkActive: "#a86d00",
-    tags: ["#c98a12", "#2f8f8a", "#3f74c9", "#5a9a3c", "#c4547a"],
+    tags: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"],
   },
 };
 
-// Цвет узла зависит от первого тега, чтобы заметки одной темы были одного цвета
-export const colorByTag = (
-  tag: string | undefined,
-  palette: GraphPalette,
-): string => {
-  if (!tag) return palette.node;
-
-  let hash = 0;
-  for (const char of tag) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-
-  return palette.tags[hash % palette.tags.length] ?? palette.node;
-};
+// Цвет группы из tagColors: 0–5 топ-тегов, остальное серое
+export const groupColor = (group: number, palette: GraphPalette): string =>
+  palette.tags[group] ?? palette.node;
 
 // Шрифт из next/font получает своё имя семейства, поэтому берём его из CSS-переменной
 let fontFamily: string | undefined;
