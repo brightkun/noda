@@ -1,4 +1,4 @@
-import type { GraphNode } from "@/entities/graph";
+import type { GraphNode } from "../model/types";
 
 // Радиус считается один раз при загрузке данных: он нужен и для отрисовки,
 // и для области клика, и для силы, которая не даёт узлам налезать друг на друга
