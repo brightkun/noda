@@ -163,6 +163,12 @@ create database noda_test encoding 'UTF8' template template0;
 
 `npm run lint` и `npm run typecheck` есть в обеих папках. CI (`.github/workflows/ci.yml`) на каждый PR и push в `main` гоняет lint, typecheck, тесты (сервер с PostgreSQL в service container) и сборку клиента. Смержить PR в `main` можно только с зелёным CI.
 
+## Деплой
+
+Каждый merge в `main` собирает образы сервера и клиента под arm64 на ARM-раннере GitHub, кладёт их в GHCR с тегом коммита и по SSH запускает на сервере [deploy/deploy.sh](deploy/deploy.sh): `docker compose pull` и `up --wait`. Если новые контейнеры не стали здоровыми, workflow падает. Откат — тот же скрипт с sha предыдущего коммита.
+
+На сервере nginx с сертификатом Let's Encrypt проксирует на Next, наружу открыты только SSH, 80 и 443. PostgreSQL, Redis и omniroute работают в том же Compose и наружу не видны. Каждую ночь systemd-таймер снимает `pg_dump` и хранит 7 последних копий. Настройка сервера с нуля по шагам: [deploy/README.md](deploy/README.md).
+
 ## Структура
 
 ```
@@ -180,7 +186,8 @@ server/
 seed-notes/       демо-заметки (название заметки = имя файла)
 docs/             ТЗ и скриншоты
 docker-compose.yml  локальный запуск: postgres, server, client
-.github/workflows/  CI: lint, typecheck, тесты, сборка
+deploy/           прод: compose, nginx, бэкапы, скрипт деплоя и ранбук
+.github/workflows/  ci.yml: lint, typecheck, тесты, сборка; deploy.yml: образы arm64 в GHCR и деплой
 ```
 
 ## API
