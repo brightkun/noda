@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError } from "../utils/apiError";
+import { apiError, isApiError } from "../utils/apiError";
 
 // Шлюз omniroute OpenAI-совместимый: POST {baseUrl}/chat/completions и {baseUrl}/embeddings.
 // Вызывается только отсюда, ключ и адрес не уходят в клиент.
@@ -52,14 +52,18 @@ const readConfig = () => {
   return { apiKey, model };
 };
 
-// Общая часть чата и эмбеддингов: POST в шлюз и перевод сбоев в понятные ошибки API.
-// Возвращает тело ответа как unknown: его форму проверяет вызывающий своей схемой
-const postGateway = async (
+const isTimeout = (err: unknown) => err instanceof Error && err.name === "TimeoutError";
+// AbortError — запрос отменили мы сами (клиент закрыл страницу), это не сбой шлюза
+const isAbort = (err: unknown) => err instanceof Error && err.name === "AbortError";
+
+// Общая часть всех запросов к шлюзу: POST и перевод сбоев в понятные ошибки API.
+// Возвращает ответ целиком: обычный читают через json(), потоковый — по кускам из body
+const requestGateway = async (
   path: string,
   apiKey: string,
   body: object,
-  timeoutMs: number,
-): Promise<unknown> => {
+  signal: AbortSignal,
+): Promise<Response> => {
   let response: Response;
   try {
     response = await fetch(`${gatewayUrl()}${path}`, {
@@ -69,10 +73,11 @@ const postGateway = async (
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
   } catch (err) {
-    if (err instanceof Error && err.name === "TimeoutError") {
+    if (isAbort(err)) throw err;
+    if (isTimeout(err)) {
       throw apiError.gatewayTimeout("ИИ слишком долго отвечает. Попробуйте ещё раз.");
     }
     console.error("omniroute недоступен:", err);
@@ -91,6 +96,18 @@ const postGateway = async (
     }
     throw apiError.badGateway(`Сбой на стороне ИИ (код ${response.status}). Попробуйте позже.`);
   }
+
+  return response;
+};
+
+// Обычный запрос: тело ответа как unknown, его форму проверяет вызывающий своей схемой
+const postGateway = async (
+  path: string,
+  apiKey: string,
+  body: object,
+  timeoutMs: number,
+): Promise<unknown> => {
+  const response = await requestGateway(path, apiKey, body, AbortSignal.timeout(timeoutMs));
 
   return response.json().catch(() => null);
 };
@@ -112,6 +129,86 @@ const chat = async (messages: ChatMessage[]): Promise<string> => {
   }
 
   return content;
+};
+
+// Кусок потокового ответа. choices бывает пустым (keepalive от omniroute),
+// а при сбое посреди ответа шлюз присылает error вместо choices
+const chatChunkSchema = z.object({
+  choices: z
+    .array(z.object({ delta: z.object({ content: z.string().nullish() }).optional() }))
+    .optional(),
+  error: z.unknown().optional(),
+});
+
+// Читает поток SSE от шлюза и отдаёт текст ответа по кускам.
+// Строки вида «data: {...}», конец — «data: [DONE]»; комментарии и event: пропускаем
+async function* readChatStream(response: Response): AsyncGenerator<string> {
+  if (!response.body) {
+    throw apiError.badGateway("ИИ вернул пустой ответ. Попробуйте ещё раз.");
+  }
+
+  let buffer = "";
+
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    buffer += chunk;
+    // Кусок сети может оборваться посреди строки: неполную строку оставляем до следующего
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+
+      const data = line.slice("data:".length).trim();
+      if (data === "[DONE]") return;
+
+      let json: unknown;
+      try {
+        json = JSON.parse(data);
+      } catch {
+        continue;
+      }
+
+      const parsed = chatChunkSchema.safeParse(json);
+      if (!parsed.success) continue;
+
+      if (parsed.data.error !== undefined) {
+        console.error("omniroute прервал ответ:", data.slice(0, 500));
+        throw apiError.badGateway("ИИ прервал ответ. Попробуйте ещё раз.");
+      }
+
+      const text = parsed.data.choices?.[0]?.delta?.content;
+      if (text) yield text;
+    }
+  }
+}
+
+// Ответ модели по кускам, по мере генерации (stream: true).
+// Настройки проверяются сразу при вызове, до первого запроса: так ошибка конфигурации
+// приходит обычным JSON, пока сервер ещё не начал отвечать потоком.
+// signal — отмена, если клиент ушёл; таймаут общий на весь ответ
+export const chatStream = (messages: ChatMessage[], signal: AbortSignal): AsyncGenerator<string> => {
+  const { apiKey, model } = readConfig();
+
+  return (async function* () {
+    const fullSignal = AbortSignal.any([signal, AbortSignal.timeout(CHAT_TIMEOUT_MS)]);
+    const response = await requestGateway(
+      "/chat/completions",
+      apiKey,
+      { model, temperature: TEMPERATURE, messages, stream: true },
+      fullSignal,
+    );
+
+    try {
+      yield* readChatStream(response);
+    } catch (err) {
+      if (isAbort(err) || isApiError(err)) throw err;
+      if (isTimeout(err)) {
+        throw apiError.gatewayTimeout("ИИ слишком долго отвечает. Попробуйте ещё раз.");
+      }
+      console.error("Поток omniroute оборвался:", err);
+      throw apiError.badGateway("Связь с ИИ оборвалась. Попробуйте ещё раз.");
+    }
+  })();
 };
 
 // Модели любят оборачивать JSON в ```json или добавлять текст вокруг

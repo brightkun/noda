@@ -91,6 +91,33 @@ describe("лимиты AI на пользователя", () => {
   });
 });
 
+describe("лимит вопросов к заметкам", () => {
+  it("31-й вопрос за час даёт 429, а у другого пользователя всё работает", async () => {
+    const { agent: ann } = await registerUser(app, "ask-ann@noda.test");
+    const { agent: bob } = await registerUser(app, "ask-bob@noda.test");
+    vi.stubEnv("OMNIROUTE_EMBEDDING_MODEL", "test-embedding-model");
+    // Шлюз считает эмбеддинг вопроса; заметок нет, поэтому до модели дело не доходит
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () =>
+        Response.json({ data: [{ index: 0, embedding: new Array<number>(768).fill(0.1) }] }),
+      );
+    const ask = (agent: typeof ann) => agent.post("/api/ask").send({ question: "Что такое замыкание?" });
+
+    for (let i = 0; i < 30; i++) {
+      expect((await ask(ann)).status).toBe(200);
+    }
+
+    const blocked = await ask(ann);
+
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.message).toMatch(/не больше 30 вопросов в час/);
+    expect(fetchMock).toHaveBeenCalledTimes(30);
+
+    expect((await ask(bob)).status).toBe(200);
+  });
+});
+
 describe("лимит регистраций", () => {
   const register = (ip: string, email: string) =>
     request(app).post("/api/auth/register").set("X-Forwarded-For", ip).send({ email, password: PASSWORD });
