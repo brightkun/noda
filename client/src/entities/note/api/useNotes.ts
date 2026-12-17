@@ -7,6 +7,8 @@ import { noteApi } from "./noteApi";
 export const noteKeys = {
   all: ["notes"] as const,
   detail: (id: number) => ["notes", id] as const,
+  // под detail(id): сброс заметки сбрасывает и её похожие
+  similar: (id: number) => ["notes", id, "similar"] as const,
 };
 
 export const useNotes = () =>
@@ -16,5 +18,12 @@ export const useNote = (id: number) =>
   useQuery({
     queryKey: noteKeys.detail(id),
     queryFn: () => noteApi.get(id),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+
+export const useSimilarNotes = (id: number) =>
+  useQuery({
+    queryKey: noteKeys.similar(id),
+    queryFn: () => noteApi.similar(id),
     enabled: Number.isInteger(id) && id > 0,
   });
