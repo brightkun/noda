@@ -12,6 +12,9 @@ export default defineConfig({
       OMNIROUTE_API_KEY: "test-key",
       OMNIROUTE_MODEL: "test-model",
       OMNIROUTE_BASE_URL: "http://omniroute.invalid/v1",
+      // Эмбеддинги выключены: иначе каждое сохранение заметки ходило бы в шлюз
+      // и съедало ответы из очереди mockGateway. Тесты эмбеддингов включают их сами (vi.stubEnv)
+      OMNIROUTE_EMBEDDING_MODEL: "off",
     },
     globalSetup: ["test/globalSetup.ts"],
     setupFiles: ["test/setup.ts"],
@@ -19,5 +22,7 @@ export default defineConfig({
     fileParallelism: false,
     // vi.spyOn снимается перед каждым тестом сам: шпион на console или fetch не протечёт в соседний тест
     restoreMocks: true,
+    // То же для vi.stubEnv: переменная возвращается к значению из env выше
+    unstubEnvs: true,
   },
 });

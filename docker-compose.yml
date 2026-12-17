@@ -5,7 +5,10 @@
 
 services:
   postgres:
-    image: postgres:18-alpine
+    # Postgres 18 с расширением pgvector (эмбеддинги заметок, миграция 004).
+    # Образ на Debian, а не alpine: если локальный том создан старым alpine-образом,
+    # Postgres предупредит о версии collation — проще пересоздать: docker compose down -v
+    image: pgvector/pgvector:1.0.0-pg18
     environment:
       POSTGRES_DB: noda
       POSTGRES_USER: noda

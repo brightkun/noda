@@ -10,7 +10,8 @@ name: noda
 
 services:
   postgres:
-    image: postgres:18-alpine
+    # Postgres 18 с расширением pgvector (эмбеддинги заметок, миграция 004)
+    image: pgvector/pgvector:1.0.0-pg18
     restart: unless-stopped
     environment:
       POSTGRES_DB: noda
