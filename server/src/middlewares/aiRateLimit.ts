@@ -27,3 +27,13 @@ export const answerRateLimit = rateLimit({
   legacyHeaders: false,
   message: { message: "Можно проверять не больше 60 ответов в час. Попробуйте позже." },
 });
+
+// Каждый вопрос — эмбеддинг и, если нашлись заметки, ответ модели
+export const askRateLimit = rateLimit({
+  windowMs: HOUR_MS,
+  limit: 30,
+  keyGenerator: byUser,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Можно задавать не больше 30 вопросов в час. Попробуйте позже." },
+});

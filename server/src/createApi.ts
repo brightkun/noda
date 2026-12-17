@@ -9,6 +9,7 @@ import graphRouter from "./routes/graph.route";
 import tagsRouter from "./routes/tags.route";
 import reviewRouter from "./routes/review.route";
 import cardsRouter from "./routes/cards.route";
+import askRouter from "./routes/ask.route";
 
 // CORS не нужен: Next проксирует /api/* на Express через rewrites
 const createApi = () => {
@@ -32,6 +33,7 @@ const createApi = () => {
   app.use("/api/tags", tagsRouter);
   app.use("/api/review", reviewRouter);
   app.use("/api/cards", cardsRouter);
+  app.use("/api/ask", askRouter);
 
   app.use(errorHandler);
   return app;
