@@ -1,0 +1,11 @@
+[Unit]
+Description=Копия базы noda раз в сутки
+
+[Timer]
+OnCalendar=*-*-* 03:30
+RandomizedDelaySec=15m
+# Если сервер был выключен в 03:30, копия делается сразу после загрузки
+Persistent=true
+
+[Install]
+WantedBy=timers.target
