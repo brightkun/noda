@@ -26,7 +26,8 @@ jobs:
     # POSTGRES_DB создаёт её сразу, схему накатывает globalSetup тестов
     services:
       postgres:
-        image: postgres:18
+        # с pgvector: миграция 004 создаёт расширение vector
+        image: pgvector/pgvector:1.0.0-pg18
         env:
           POSTGRES_USER: noda
           POSTGRES_PASSWORD: noda

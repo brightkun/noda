@@ -6,6 +6,7 @@ import {
 } from "../schemas/notes.schema";
 import { getUserId } from "../utils/getUserId";
 import * as notesService from "../services/notes.service";
+import * as embeddingsService from "../services/embeddings.service";
 
 export const getNotes = async (req: Request, res: Response) => {
   const { tag } = tagQuerySchema.parse(req.query);
@@ -37,4 +38,10 @@ export const deleteNote = async (req: Request, res: Response) => {
 
   await notesService.deleteNote(getUserId(req), id);
   res.status(204).end();
+};
+
+export const getSimilarNotes = async (req: Request, res: Response) => {
+  const { id } = idParamsSchema.parse(req.params);
+
+  res.json(await embeddingsService.findSimilarNotes(getUserId(req), id));
 };

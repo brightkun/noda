@@ -16,6 +16,11 @@ export type Note = NoteListItem & {
   backlinks: NoteRef[];
 };
 
+// Близкая по смыслу заметка без связи с текущей. score — косинусная близость эмбеддингов, до 1
+export type SimilarNote = NoteRef & {
+  score: number;
+};
+
 export type NoteInput = {
   title: string;
   body: string;

@@ -7,6 +7,8 @@ const router = Router();
 
 router.get("/", notesController.getNotes);
 router.get("/:id", notesController.getNote);
+// Без лимита на ИИ: только SQL по уже посчитанным эмбеддингам, шлюз не вызывается
+router.get("/:id/similar", notesController.getSimilarNotes);
 router.post("/", notesController.createNote);
 router.put("/:id", notesController.updateNote);
 router.delete("/:id", notesController.deleteNote);

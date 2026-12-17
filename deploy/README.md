@@ -111,13 +111,18 @@ GHCR создаёт пакеты приватными. После первой �
    ssh -L 20128:127.0.0.1:20128 deploy@1.2.3.4
    ```
    Открыть http://localhost:20128, задать пароль дашборда, подключить провайдера Gemini,
-   создать API-ключ. Ключ в `/opt/noda/.env` → `OMNIROUTE_API_KEY`, затем
+   создать API-ключ. Для похожих заметок у провайдера gemini должен быть ключ Google AI Studio:
+   эмбеддинги omniroute получает только по нему. Ключ в `/opt/noda/.env` → `OMNIROUTE_API_KEY`, затем
    ```sh
    cd /opt/noda && docker compose up -d server
    ```
 3. Демо-данные (если задан `DEMO_PASSWORD`):
    ```sh
    docker compose exec server node dist/scripts/seed.js
+   ```
+   Если заметки сохранялись, пока omniroute не был настроен, досчитать их эмбеддинги:
+   ```sh
+   docker compose exec server node dist/scripts/embed.js
    ```
 
 ## 5. Деплой и откат

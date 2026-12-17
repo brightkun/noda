@@ -9,6 +9,7 @@ import {
 import { withTransaction } from "../utils/withTransaction";
 import { isUniqueViolation } from "../utils/isUniqueViolation";
 import { NoteInput } from "../schemas/notes.schema";
+import { embedPendingNotes } from "./embeddings.service";
 
 // type, а не interface: pool.query<T> требует тип с индексной сигнатурой,
 // а у interface её нет, и он не пройдёт ограничение T extends QueryResultRow
@@ -104,7 +105,8 @@ const syncTags = async (
 
 // Переименование: в остальных заметках [[Старое название]] меняем на новое,
 // иначе их ссылки перестанут указывать на эту заметку. Связи на неё потом
-// пересоберёт syncLinks, а теги перечитываем: название с " #" внутри [[...]] парсер видит как тег
+// пересоберёт syncLinks, а теги перечитываем: название с " #" внутри [[...]] парсер видит как тег.
+// Эмбеддинги этих заметок не сбрасываем: смысл текста от нового названия в ссылке почти не меняется
 const renameIncomingLinks = async (
   client: PoolClient,
   userId: number,
@@ -219,6 +221,8 @@ export const createNote = async (
       return note.id;
     });
 
+    // Уже после коммита: заметка сохранена, даже если ИИ недоступен
+    await embedPendingNotes(userId);
     return getNote(userId, id);
   } catch (err) {
     if (isUniqueViolation(err)) {
@@ -244,8 +248,12 @@ export const updateNote = async (
 
       if (oldTitle === undefined) throw apiError.notFound("Заметка не найдена");
 
+      // Текст изменился — старый эмбеддинг уже не про эту заметку, null значит «пересчитать».
+      // В set справа видны старые значения строки, поэтому сравнение со старыми title и body
       const { rows } = await client.query<SavedNote>(
-        `update notes set title = $3, body = $4
+        `update notes
+         set title = $3, body = $4,
+             embedding = case when title = $3 and body = $4 then embedding end
          where id = $1 and user_id = $2
          returning id, title, body`,
         [id, userId, input.title, input.body],
@@ -262,6 +270,8 @@ export const updateNote = async (
       await saveRelations(client, userId, note);
     });
 
+    // Текст не менялся — эмбеддинг остался, и запроса к ИИ не будет
+    await embedPendingNotes(userId);
     return getNote(userId, id);
   } catch (err) {
     if (isUniqueViolation(err)) {

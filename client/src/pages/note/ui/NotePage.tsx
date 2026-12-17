@@ -13,6 +13,7 @@ import { LoadError } from "@/shared/ui/LoadError";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { LocalGraph } from "@/widgets/local-graph";
 import { NoteView } from "@/widgets/note-view";
+import { SimilarNotes } from "@/widgets/similar-notes";
 
 export const NotePage = () => {
   const params = useParams<{ id: string }>();
@@ -74,6 +75,7 @@ export const NotePage = () => {
         <>
           <NoteView note={note} />
           <LocalGraph noteId={note.id} />
+          <SimilarNotes noteId={note.id} />
         </>
       )}
     </div>
