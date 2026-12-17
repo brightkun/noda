@@ -13,13 +13,14 @@ const sendEvent = (res: Response, event: string, data: object) => {
 // delta — следующий кусок текста, done — конец, error — сбой посреди ответа.
 // Всё, что может упасть до начала потока, падает обычной ошибкой с JSON и кодом
 export const ask = async (req: Request, res: Response) => {
-  const { question } = askBodySchema.parse(req.body);
-  const sources = await askService.findSources(getUserId(req), question);
-
   // Клиент закрыл страницу: отменяем запрос к ИИ, чтобы не тратить квоту впустую.
+  // Подписываемся до поиска заметок: если уйти, пока идёт поиск, close придёт именно тогда.
   // close приходит и после обычного завершения, тогда abort ничего не меняет
   const controller = new AbortController();
   res.on("close", () => controller.abort());
+
+  const { question } = askBodySchema.parse(req.body);
+  const sources = await askService.findSources(getUserId(req), question);
 
   const answer = askService.streamAnswer(question, sources, controller.signal);
 
