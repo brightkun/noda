@@ -3,6 +3,15 @@ import axios from "axios";
 // Next проксирует /api/* на Express (rewrites в next.config.ts)
 export const http = axios.create({ baseURL: "/api" });
 
+// Сессия кончилась: на вход с возвратом на текущую страницу.
+// Вызывается вне React, useRouter здесь недоступен. Полная перезагрузка
+// к тому же сбрасывает кэш React Query с данными прошлой сессии
+export const redirectToLogin = () => {
+  const next = window.location.pathname + window.location.search;
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+};
+
 // Сессия кончилась или кука невалидна: отправляем на вход.
 // Запросы /auth/* не трогаем: там 401 значит «неверный пароль», это показывает форма
 http.interceptors.response.use(undefined, (error: unknown) => {
@@ -12,11 +21,7 @@ http.interceptors.response.use(undefined, (error: unknown) => {
     error.response?.status === 401 &&
     !error.config?.url?.startsWith("/auth/")
   ) {
-    const next = window.location.pathname + window.location.search;
-    // Интерцептор живёт вне React, useRouter здесь недоступен. Полная перезагрузка
-    // к тому же сбрасывает кэш React Query с данными прошлой сессии
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+    redirectToLogin();
   }
 
   return Promise.reject(error);

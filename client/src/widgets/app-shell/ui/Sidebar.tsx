@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Network, Plus, Repeat } from "lucide-react";
+import { Home, MessageCircleQuestionMark, Network, Plus, Repeat } from "lucide-react";
 import { useReviewToday } from "@/entities/card";
 import { NoteSearchInput, TagFilter } from "@/features/filter-notes";
 import { cn } from "@/shared/lib/utils";
@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Главная", icon: Home },
   { href: "/review", label: "Повторение", icon: Repeat },
   { href: "/graph", label: "Граф", icon: Network },
+  { href: "/ask", label: "Спросить", icon: MessageCircleQuestionMark },
 ] as const;
 
 export const Sidebar = ({ isOpen }: { isOpen: boolean }) => {
