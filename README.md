@@ -176,7 +176,22 @@ create database noda_test encoding 'UTF8' template template0;
 
 Подключение берётся из `server/.env`, кроме имени базы: по умолчанию `noda_test`, другое задаёт `TEST_DB_NAME`. Если имя не кончается на `_test`, тесты не запускаются, поэтому рабочую базу они очистить не могут.
 
-`npm run lint` и `npm run typecheck` есть в обеих папках. CI (`.github/workflows/ci.yml`) на каждый PR и push в `main` гоняет lint, typecheck, тесты (сервер с PostgreSQL в service container) и сборку клиента. Смержить PR в `main` можно только с зелёным CI.
+E2E-тест в `e2e/` (Playwright) проходит главный сценарий в браузере: демо-вход, граф, генерация вопросов, повторение. Он сам собирает и запускает сервер с клиентом, а вместо omniroute отвечает заглушка, поэтому ключ ИИ не нужен. Порты 3000 и 5000 должны быть свободны. Подключение к PostgreSQL тоже из `server/.env`, база отдельная:
+
+```sql
+create database noda_e2e encoding 'UTF8' template template0;
+```
+
+```bash
+cd server && npm install && cd ../client && npm install && cd ../e2e && npm install
+npx playwright install chromium
+npm test
+E2E_BASE_URL=https://адрес npm test   # то же на уже запущенном приложении
+```
+
+С `E2E_BASE_URL` тест ничего не запускает и работает с настоящим ИИ: один прогон — одна песочница (их не больше 5 в час с одного IP) и два запроса к модели.
+
+`npm run lint` и `npm run typecheck` есть в `server/` и `client/`. CI (`.github/workflows/ci.yml`) на каждый PR и push в `main` гоняет lint, typecheck, тесты (сервер с PostgreSQL в service container), сборку клиента и E2E. Смержить PR в `main` можно только с зелёным CI.
 
 ## Деплой
 
@@ -198,11 +213,12 @@ server/
   src/            route -> controller -> service
   test/           Vitest: unit/ чистые функции, api/ запросы к createApi() на базе *_test
   Dockerfile      сборка TS в dist/, в образе только JS и prod-зависимости
+e2e/              Playwright: главный сценарий в браузере, заглушка ИИ
 seed-notes/       демо-заметки (название заметки = имя файла)
 docs/             статус (status.md), решения (decisions.md), ТЗ и скриншоты
 docker-compose.yml  локальный запуск: postgres, server, client
 deploy/           прод: compose, nginx, бэкапы, скрипт деплоя и ранбук
-.github/workflows/  ci.yml: lint, typecheck, тесты, сборка; deploy.yml: образы arm64 в GHCR и деплой
+.github/workflows/  ci.yml: lint, typecheck, тесты, сборка, E2E; deploy.yml: образы arm64 в GHCR и деплой
 ```
 
 ## API
