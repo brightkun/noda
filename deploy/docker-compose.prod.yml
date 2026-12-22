@@ -89,6 +89,12 @@ services:
       start_interval: 1s
     # Ответ AI идёт до 10–20 с: по умолчанию Docker ждёт 10 с и шлёт SIGKILL
     stop_grace_period: 30s
+    # Строка на каждый запрос: без ограничения Docker хранит лог целиком, и он заполнит диск
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
 
   client:
     restart: unless-stopped

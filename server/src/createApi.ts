@@ -1,6 +1,7 @@
 import express from "express";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middlewares/errorHandler";
+import { requestLog } from "./middlewares/requestLog";
 import { requireAuth } from "./middlewares/requireAuth";
 import healthRouter from "./routes/health.route";
 import authRouter from "./routes/auth.route";
@@ -20,6 +21,8 @@ const createApi = () => {
   // на localhost (loopback), в Docker — в частной сети compose (uniquelocal)
   app.set("trust proxy", ["loopback", "uniquelocal"]);
 
+  // Первым: id и запись в логе нужны и запросам, которые упадут на разборе тела
+  app.use(requestLog);
   app.use(express.json());
   app.use(cookieParser());
 

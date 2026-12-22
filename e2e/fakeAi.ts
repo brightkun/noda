@@ -23,8 +23,9 @@ export default async function startFakeAi() {
     const reply = body.includes('{\\"cards\\"') ? QUESTIONS : body.includes('{\\"score\\"') ? GRADE : null;
 
     if (req.url !== "/v1/chat/completions" || !reply) {
-      // Сервер запишет этот текст в лог, по нему видно, какой запрос заглушка не знает
-      res.writeHead(501).end(`Заглушка ИИ не знает запрос ${req.url}: ${body.slice(0, 300)}`);
+      // Пишем сами: сервер текст ошибки шлюза в лог не берёт, в нём может быть текст заметки
+      console.error(`Заглушка ИИ не знает запрос ${req.url}: ${body.slice(0, 300)}`);
+      res.writeHead(501).end();
       return;
     }
 

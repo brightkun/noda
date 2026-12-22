@@ -1,5 +1,6 @@
 import { PoolClient } from "pg";
 import { pool } from "../plugins/pg";
+import { describeError, log } from "../utils/logger";
 import { readSeedNotes } from "../utils/readSeedNotes";
 import { embed, embeddingModel } from "./ai.service";
 import { noteText } from "./embeddings.service";
@@ -57,7 +58,7 @@ export const prepareSeedEmbeddings = async (): Promise<boolean> => {
 
     return true;
   } catch (err) {
-    console.error("Эмбеддинги заметок-примеров не посчитаны:", err);
+    log.error("Эмбеддинги заметок-примеров не посчитаны", { error: describeError(err) });
     return false;
   }
 };
