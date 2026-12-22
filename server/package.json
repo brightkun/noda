@@ -10,6 +10,7 @@
     "db:migrate": "ts-node src/scripts/migrate.ts",
     "db:seed": "ts-node src/scripts/seed.ts",
     "db:embed": "ts-node src/scripts/embed.ts",
+    "eval": "ts-node src/scripts/eval.ts",
     "lint": "eslint",
     "test": "vitest run"
   },
