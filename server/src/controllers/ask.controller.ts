@@ -45,7 +45,8 @@ export const ask = async (req: Request, res: Response) => {
     // Клиент ушёл сам: писать уже некому
     if (controller.signal.aborted) return;
 
-    if (!isApiError(err)) console.error(err);
+    // Статус 200 уже ушёл: без этого запрос выглядел бы в логе успешным
+    res.locals.error = err;
     sendEvent(res, "error", {
       message: isApiError(err) ? err.message : "Внутренняя ошибка сервера",
     });

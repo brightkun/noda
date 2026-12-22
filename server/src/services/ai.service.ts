@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiError, isApiError } from "../utils/apiError";
+import { describeError, log } from "../utils/logger";
 
 // Шлюз omniroute OpenAI-совместимый: POST {baseUrl}/chat/completions и {baseUrl}/embeddings.
 // Вызывается только отсюда, ключ и адрес не уходят в клиент.
@@ -43,7 +44,6 @@ const readConfig = () => {
   const model = process.env.OMNIROUTE_MODEL;
 
   if (!apiKey || !model) {
-    console.error("OMNIROUTE_API_KEY или OMNIROUTE_MODEL не заданы в .env");
     throw apiError.serverError(
       "ИИ не настроен на сервере: задайте OMNIROUTE_API_KEY и OMNIROUTE_MODEL в server/.env",
     );
@@ -52,13 +52,104 @@ const readConfig = () => {
   return { apiKey, model };
 };
 
+const gatewayTimeout = () =>
+  apiError.gatewayTimeout("ИИ слишком долго отвечает. Попробуйте ещё раз.");
+
 const isTimeout = (err: unknown) => err instanceof Error && err.name === "TimeoutError";
 // AbortError — запрос отменили мы сами (клиент закрыл страницу), это не сбой шлюза
 const isAbort = (err: unknown) => err instanceof Error && err.name === "AbortError";
 
+// Токены отдаёт не каждый шлюз и не для каждой модели: нет usage — в логе просто не будет tokens
+const usageSchema = z.object({
+  usage: z.object({
+    prompt_tokens: z.number().optional(),
+    completion_tokens: z.number().optional(),
+    total_tokens: z.number().optional(),
+  }),
+});
+
+// Ошибка в формате OpenAI. message не берём: шлюз может процитировать в нём промпт с текстом заметки
+const gatewayErrorSchema = z.object({
+  error: z.object({
+    type: z.string().max(100).nullish().catch(undefined),
+    code: z.union([z.string().max(100), z.number()]).nullish().catch(undefined),
+  }),
+});
+
+const readGatewayError = (json: unknown) => gatewayErrorSchema.safeParse(json).data?.error;
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+// Один вызов ИИ — одна строка в логе. По ходу вызова в details складываем то, что объяснит сбой
+const startAiCall = (operation: "chat" | "chat-stream" | "embeddings", model: string) => {
+  const startedAt = performance.now();
+  const details: Record<string, unknown> = {};
+
+  const outcomeOf = (err: unknown) => {
+    if (err === undefined) return "ok";
+    if (isAbort(err)) return "cancelled";
+    return isApiError(err) && err.status === 504 ? "timeout" : "error";
+  };
+
+  return {
+    details,
+    readTokens: (json: unknown) => {
+      const usage = usageSchema.safeParse(json).data?.usage;
+      if (!usage) return;
+
+      details.tokens = {
+        prompt: usage.prompt_tokens,
+        completion: usage.completion_tokens,
+        total: usage.total_tokens,
+      };
+    },
+    // Без ошибки — успех
+    finish: (err?: unknown) => {
+      const outcome = outcomeOf(err);
+      const isFailure = outcome === "timeout" || outcome === "error";
+
+      log[isFailure ? "error" : "info"]("Вызов ИИ", {
+        operation,
+        model,
+        outcome,
+        durationMs: Math.round(performance.now() - startedAt),
+        ...details,
+        ...(isFailure && { error: describeError(err) }),
+      });
+    },
+  };
+};
+
+type AiCall = ReturnType<typeof startAiCall>;
+
+// Для вызовов, которые возвращают ответ целиком. Поток завершает свой вызов сам, в chatStream
+const logAiCall = async <T>(
+  operation: "chat" | "embeddings",
+  model: string,
+  run: (call: AiCall) => Promise<T>,
+): Promise<T> => {
+  const call = startAiCall(operation, model);
+
+  try {
+    const result = await run(call);
+    call.finish();
+    return result;
+  } catch (err) {
+    call.finish(err);
+    throw err;
+  }
+};
+
 // Общая часть всех запросов к шлюзу: POST и перевод сбоев в понятные ошибки API.
 // Возвращает ответ целиком: обычный читают через json(), потоковый — по кускам из body
 const requestGateway = async (
+  call: AiCall,
   path: string,
   apiKey: string,
   body: object,
@@ -77,16 +168,14 @@ const requestGateway = async (
     });
   } catch (err) {
     if (isAbort(err)) throw err;
-    if (isTimeout(err)) {
-      throw apiError.gatewayTimeout("ИИ слишком долго отвечает. Попробуйте ещё раз.");
-    }
-    console.error("omniroute недоступен:", err);
+    if (isTimeout(err)) throw gatewayTimeout();
+    call.details.cause = describeError(err);
     throw apiError.badGateway("Не удалось связаться с ИИ. Проверьте, что omniroute запущен.");
   }
 
   if (!response.ok) {
     const text = await response.text().catch(() => "");
-    console.error(`omniroute вернул ${response.status}:`, text.slice(0, 500));
+    call.details.gateway = { status: response.status, ...readGatewayError(parseJson(text)) };
 
     if (response.status === 401 || response.status === 403) {
       throw apiError.badGateway("ИИ отклонил запрос: проверьте OMNIROUTE_API_KEY.");
@@ -102,33 +191,43 @@ const requestGateway = async (
 
 // Обычный запрос: тело ответа как unknown, его форму проверяет вызывающий своей схемой
 const postGateway = async (
+  call: AiCall,
   path: string,
   apiKey: string,
   body: object,
   timeoutMs: number,
 ): Promise<unknown> => {
-  const response = await requestGateway(path, apiKey, body, AbortSignal.timeout(timeoutMs));
+  const response = await requestGateway(call, path, apiKey, body, AbortSignal.timeout(timeoutMs));
+  const json: unknown = await response.json().catch((err: unknown) => {
+    // Заголовки пришли, а тело нет: это таймаут, а не «пустой ответ»
+    if (isTimeout(err)) throw gatewayTimeout();
+    return null;
+  });
 
-  return response.json().catch(() => null);
+  call.readTokens(json);
+  return json;
 };
 
 const chat = async (messages: ChatMessage[]): Promise<string> => {
   const { apiKey, model } = readConfig();
 
-  const json = await postGateway(
-    "/chat/completions",
-    apiKey,
-    { model, temperature: TEMPERATURE, messages },
-    CHAT_TIMEOUT_MS,
-  );
-  const parsed = chatResponseSchema.safeParse(json);
-  const content = parsed.success ? parsed.data.choices[0]?.message.content : null;
+  return logAiCall("chat", model, async (call) => {
+    const json = await postGateway(
+      call,
+      "/chat/completions",
+      apiKey,
+      { model, temperature: TEMPERATURE, messages },
+      CHAT_TIMEOUT_MS,
+    );
+    const parsed = chatResponseSchema.safeParse(json);
+    const content = parsed.success ? parsed.data.choices[0]?.message.content : null;
 
-  if (!content?.trim()) {
-    throw apiError.badGateway("ИИ вернул пустой ответ. Попробуйте ещё раз.");
-  }
+    if (!content?.trim()) {
+      throw apiError.badGateway("ИИ вернул пустой ответ. Попробуйте ещё раз.");
+    }
 
-  return content;
+    return content;
+  });
 };
 
 // Кусок потокового ответа. choices бывает пустым (keepalive от omniroute),
@@ -142,7 +241,7 @@ const chatChunkSchema = z.object({
 
 // Читает поток SSE от шлюза и отдаёт текст ответа по кускам.
 // Строки вида «data: {...}», конец — «data: [DONE]»; комментарии и event: пропускаем
-async function* readChatStream(response: Response): AsyncGenerator<string> {
+async function* readChatStream(call: AiCall, response: Response): AsyncGenerator<string> {
   if (!response.body) {
     throw apiError.badGateway("ИИ вернул пустой ответ. Попробуйте ещё раз.");
   }
@@ -161,18 +260,15 @@ async function* readChatStream(response: Response): AsyncGenerator<string> {
       const data = line.slice("data:".length).trim();
       if (data === "[DONE]") return;
 
-      let json: unknown;
-      try {
-        json = JSON.parse(data);
-      } catch {
-        continue;
-      }
-
+      const json = parseJson(data);
       const parsed = chatChunkSchema.safeParse(json);
       if (!parsed.success) continue;
 
+      // Токены приходят последним куском, choices в нём пустой
+      call.readTokens(json);
+
       if (parsed.data.error !== undefined) {
-        console.error("omniroute прервал ответ:", data.slice(0, 500));
+        call.details.gateway = readGatewayError(json);
         throw apiError.badGateway("ИИ прервал ответ. Попробуйте ещё раз.");
       }
 
@@ -182,6 +278,14 @@ async function* readChatStream(response: Response): AsyncGenerator<string> {
   }
 }
 
+const toStreamError = (call: AiCall, err: unknown): unknown => {
+  if (isAbort(err) || isApiError(err)) return err;
+  if (isTimeout(err)) return gatewayTimeout();
+
+  call.details.cause = describeError(err);
+  return apiError.badGateway("Связь с ИИ оборвалась. Попробуйте ещё раз.");
+};
+
 // Ответ модели по кускам, по мере генерации (stream: true).
 // Настройки проверяются сразу при вызове, до первого запроса: так ошибка конфигурации
 // приходит обычным JSON, пока сервер ещё не начал отвечать потоком.
@@ -190,23 +294,34 @@ export const chatStream = (messages: ChatMessage[], signal: AbortSignal): AsyncG
   const { apiKey, model } = readConfig();
 
   return (async function* () {
+    const call = startAiCall("chat-stream", model);
     const fullSignal = AbortSignal.any([signal, AbortSignal.timeout(CHAT_TIMEOUT_MS)]);
-    const response = await requestGateway(
-      "/chat/completions",
-      apiKey,
-      { model, temperature: TEMPERATURE, messages, stream: true },
-      fullSignal,
-    );
+    // Если читатель бросит поток на середине, до конца try и до catch дело не дойдёт
+    let failure: unknown = new DOMException("Поток не дочитан", "AbortError");
 
     try {
-      yield* readChatStream(response);
+      const response = await requestGateway(
+        call,
+        "/chat/completions",
+        apiKey,
+        {
+          model,
+          temperature: TEMPERATURE,
+          messages,
+          stream: true,
+          // Просьба прислать число токенов последним куском: в потоке его по умолчанию может не быть
+          stream_options: { include_usage: true },
+        },
+        fullSignal,
+      );
+
+      yield* readChatStream(call, response);
+      failure = undefined;
     } catch (err) {
-      if (isAbort(err) || isApiError(err)) throw err;
-      if (isTimeout(err)) {
-        throw apiError.gatewayTimeout("ИИ слишком долго отвечает. Попробуйте ещё раз.");
-      }
-      console.error("Поток omniroute оборвался:", err);
-      throw apiError.badGateway("Связь с ИИ оборвалась. Попробуйте ещё раз.");
+      failure = toStreamError(call, err);
+      throw failure;
+    } finally {
+      call.finish(failure);
     }
   })();
 };
@@ -243,7 +358,12 @@ export const askJson = async <S extends z.ZodType>(
 
     if (parsed.success) return parsed.data;
 
-    console.error(`Невалидный ответ модели (попытка ${attempt}):`, content.slice(0, 500));
+    // Сам ответ не пишем: в нём пересказ заметки
+    log.error("Ответ модели не прошёл проверку формата", {
+      attempt,
+      length: content.length,
+      issues: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`),
+    });
 
     conversation = [
       ...messages,
@@ -275,19 +395,22 @@ export const embed = async (model: string, texts: string[]): Promise<number[][]>
     throw apiError.serverError("ИИ не настроен на сервере: задайте OMNIROUTE_API_KEY в server/.env");
   }
 
-  const json = await postGateway(
-    "/embeddings",
-    apiKey,
-    { model, input: texts, dimensions: EMBEDDING_DIMENSIONS },
-    EMBEDDING_TIMEOUT_MS,
-  );
-  const parsed = embeddingsResponseSchema.safeParse(json);
-  // index — номер текста во входном массиве: порядок элементов в ответе API не обещает
-  const items = parsed.success ? parsed.data.data.toSorted((a, b) => a.index - b.index) : [];
+  return logAiCall("embeddings", model, async (call) => {
+    const json = await postGateway(
+      call,
+      "/embeddings",
+      apiKey,
+      { model, input: texts, dimensions: EMBEDDING_DIMENSIONS },
+      EMBEDDING_TIMEOUT_MS,
+    );
+    const parsed = embeddingsResponseSchema.safeParse(json);
+    // index — номер текста во входном массиве: порядок элементов в ответе API не обещает
+    const items = parsed.success ? parsed.data.data.toSorted((a, b) => a.index - b.index) : [];
 
-  if (items.length !== texts.length || items.some((item, i) => item.index !== i)) {
-    throw apiError.badGateway("ИИ вернул эмбеддинги в неверном формате.");
-  }
+    if (items.length !== texts.length || items.some((item, i) => item.index !== i)) {
+      throw apiError.badGateway("ИИ вернул эмбеддинги в неверном формате.");
+    }
 
-  return items.map((item) => item.embedding);
+    return items.map((item) => item.embedding);
+  });
 };

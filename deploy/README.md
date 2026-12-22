@@ -157,7 +157,21 @@ docker compose start server
 Копии лежат на том же диске, что и база: от удаления данных защищают, от потери
 сервера нет. Если понадобится, следующий шаг — `rclone` в облако.
 
-## 7. Проверка по критериям ТЗ
+## 7. Логи
+
+Сервер пишет одну строку JSON на запрос и одну на каждый вызов ИИ. Id запроса приходит
+в заголовке ответа `X-Request-Id`: в браузере F12 → Network → запрос → Headers.
+
+```sh
+cd /opt/noda
+docker compose logs --no-log-prefix server | grep <id>                  # запрос, вызовы ИИ и причина
+docker compose logs --no-log-prefix server | grep '"level":"error"'     # все ошибки
+docker compose logs --no-log-prefix server | grep '"msg":"Вызов ИИ"'    # модель, время, токены
+```
+
+Хранится до 50 МБ. Деплой пересоздаёт контейнер, и старый лог исчезает вместе с ним.
+
+## 8. Проверка по критериям ТЗ
 
 ```sh
 curl -sI http://noda.example.com | head -3         # 301 на https://

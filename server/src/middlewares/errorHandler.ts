@@ -9,6 +9,9 @@ export const errorHandler = (
   // Не используется, но обязателен: по 4 аргументам Express отличает обработчик ошибок
   _next: NextFunction,
 ) => {
+  // Саму ошибку запишет requestLog, в одной строке с запросом
+  res.locals.error = err;
+
   if (err instanceof ZodError) {
     return res.status(400).json({
       message: "Некорректные данные",
@@ -20,6 +23,5 @@ export const errorHandler = (
     return res.status(err.status).json({ message: err.message });
   }
 
-  console.error(err);
   res.status(500).json({ message: "Внутренняя ошибка сервера" });
 };

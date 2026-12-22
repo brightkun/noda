@@ -1,5 +1,6 @@
 import { pool } from "../plugins/pg";
 import { apiError } from "../utils/apiError";
+import { describeError, log } from "../utils/logger";
 import { embed, embeddingModel } from "./ai.service";
 
 // Сколько заметок за один запрос к шлюзу
@@ -69,7 +70,7 @@ export const embedPendingNotes = async (userId: number): Promise<number> => {
 
     return saved;
   } catch (err) {
-    console.error(`Эмбеддинги заметок пользователя ${userId} не посчитаны:`, err);
+    log.error("Эмбеддинги заметок не посчитаны", { userId, error: describeError(err) });
     return 0;
   }
 };

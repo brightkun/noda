@@ -6,8 +6,9 @@ export const getHealth = async (_req: Request, res: Response) => {
   try {
     await healthService.pingDb();
     res.json({ status: "ok" });
-  } catch {
-    // Детали ошибки наружу не отдаём: эндпоинт открыт без входа
+  } catch (err) {
+    // Детали ошибки наружу не отдаём, эндпоинт открыт без входа: причина только в логе
+    res.locals.error = err;
     res.status(503).json({ status: "error", message: "База данных недоступна" });
   }
 };

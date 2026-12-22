@@ -15,6 +15,8 @@ export default defineConfig({
       // Эмбеддинги выключены: иначе каждое сохранение заметки ходило бы в шлюз
       // и съедало ответы из очереди mockGateway. Тесты эмбеддингов включают их сами (vi.stubEnv)
       OMNIROUTE_EMBEDDING_MODEL: "off",
+      // Без строки на каждый запрос. Тесты лога включают info сами
+      LOG_LEVEL: "error",
     },
     globalSetup: ["test/globalSetup.ts"],
     setupFiles: ["test/setup.ts"],

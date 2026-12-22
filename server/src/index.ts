@@ -5,13 +5,14 @@ import { SANDBOX_CLEANUP_INTERVAL_MS, SEED_EMBEDDINGS_RETRY_MS } from "./config/
 import { waitForEmbeddings } from "./services/embeddings.service";
 import { deleteExpiredSandboxes } from "./services/sandbox.service";
 import { prepareSeedEmbeddings } from "./services/seedEmbeddings.service";
+import { describeError, log } from "./utils/logger";
 
 const app = createApi();
 
 const port = Number(process.env.PORT) || 5000;
 
 const server = app.listen(port, () => {
-  console.log(`server is on ${port}`);
+  log.info("Сервер запущен", { port });
 });
 
 // Истёкшие песочницы удаляем при старте и затем раз в час. Ошибку только пишем
@@ -20,9 +21,9 @@ const cleanupSandboxes = async () => {
   try {
     const deleted = await deleteExpiredSandboxes();
 
-    if (deleted > 0) console.log(`Удалено истёкших песочниц: ${deleted}`);
+    if (deleted > 0) log.info("Удалены истёкшие песочницы", { deleted });
   } catch (err) {
-    console.error("Очистка песочниц не удалась:", err);
+    log.error("Очистка песочниц не удалась", { error: describeError(err) });
   }
 };
 
@@ -63,7 +64,7 @@ server.prependListener("request", (_req, res) => {
 // ещё выполняется, база нужна до конца. Эмбеддинги после сохранения заметок
 // считаются в фоне, их тоже дожидаемся: при зависшем ИИ до таймаута запроса (10 с)
 const shutdown = (signal: NodeJS.Signals) => {
-  console.log(`${signal}: дожидаюсь текущих запросов и останавливаюсь`);
+  log.info("Останавливаюсь, дожидаюсь текущих запросов", { signal });
   stopping = true;
   clearInterval(cleanupTimer);
   clearTimeout(retryTimer);
