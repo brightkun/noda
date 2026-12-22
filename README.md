@@ -199,7 +199,7 @@ server/
   test/           Vitest: unit/ чистые функции, api/ запросы к createApi() на базе *_test
   Dockerfile      сборка TS в dist/, в образе только JS и prod-зависимости
 seed-notes/       демо-заметки (название заметки = имя файла)
-docs/             ТЗ и скриншоты
+docs/             статус (status.md), решения (decisions.md), ТЗ и скриншоты
 docker-compose.yml  локальный запуск: postgres, server, client
 deploy/           прод: compose, nginx, бэкапы, скрипт деплоя и ранбук
 .github/workflows/  ci.yml: lint, typecheck, тесты, сборка; deploy.yml: образы arm64 в GHCR и деплой
