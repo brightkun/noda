@@ -89,6 +89,9 @@ const check = async <T>(
       return;
     }
 
+    // Ответа можно ждать до полутора минут: без этой строки кажется, что прогон завис
+    console.log(`  … ${next} из ${cases.length}`);
+
     const batch = cases.slice(next, next + (rateLimited ? 1 : BATCH_SIZE));
     const results = await Promise.allSettled(batch.map((item) => run(item)));
 
@@ -329,10 +332,13 @@ const run = async () => {
   console.log("\nСамые близкие пары без ссылки, их и предлагает блок «Похожие заметки»:");
   for (const { title, score } of unlinked.slice(0, 20)) console.log(`  ${fixed(score)}  ${title}`);
 
+  // Последняя строка вывода: без неё видно, что прогон прервали на середине.
   // Неполный прогон нельзя принять за результат: код выхода ненулевой
   if (metrics.some(({ skipped }) => skipped > 0)) {
     console.log("\nПрогон неполный: часть примеров не проверена, повторите позже");
     process.exitCode = 1;
+  } else {
+    console.log("\nГотово, проверены все примеры");
   }
 };
 
