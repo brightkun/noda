@@ -375,6 +375,4 @@ server/Dockerfile, client/Dockerfile
 5. Миграции: свой раннер на SQL-файлах, только вперёд, без down-миграций.
 6. Деплой: VPS и Docker Compose, nginx и certbot на хосте, образы собираются в CI и лежат в GHCR, деплой по SSH из GitHub Actions.
 
-**Открыто:**
-1. VPS и домен: какой провайдер и есть ли домен. Для сертификата Let's Encrypt нужен домен, хватит и бесплатного поддомена.
-2. Язык README: русский или английский, зависит от того, куда откликаться.
+Открытые вопросы и новые решения: [status.md](status.md) и [decisions.md](decisions.md).
