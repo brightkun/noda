@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 const SESSION_COOKIE = "noda_session";
 const PUBLIC_PATHS = ["/login", "/register"];
 
-// Оптимистичная проверка: есть ли кука сессии. Подпись здесь не проверяем,
+// Оптимистичная проверка: есть ли кука сессии. Жива ли сама сессия, здесь не проверяем:
 // это делает Express на каждом запросе к API (requireAuth).
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

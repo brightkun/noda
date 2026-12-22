@@ -6,7 +6,7 @@ import { pool } from "../../src/plugins/pg";
 import { chatStream, EMBEDDING_DIMENSIONS } from "../../src/services/ai.service";
 import { waitForEmbeddings } from "../../src/services/embeddings.service";
 import { resetDb } from "../db";
-import { PASSWORD, registerUser, sessionCookie, uniqueIp } from "../users";
+import { PASSWORD, registerUser, sessionToken, uniqueIp } from "../users";
 
 const app = createApi();
 
@@ -147,9 +147,7 @@ describe("личное не попадает в лог", () => {
       .set("Content-Type", "application/json")
       .send(`{"password":"${PASSWORD}",}`);
     const forged = await request(app).get("/api/notes").set("Cookie", `${SESSION_COOKIE}=forged-token`);
-    const tokens = [registered, loggedIn].map(
-      (res) => sessionCookie(res)?.split(";")[0]?.replace(`${SESSION_COOKIE}=`, "") ?? "",
-    );
+    const tokens = [registered, loggedIn].map(sessionToken);
     const me = await request(app).get("/api/auth/me").set("Cookie", `${SESSION_COOKIE}=${tokens[0]}`);
 
     const responses = [registered, loggedIn, wrong, broken, forged, me];

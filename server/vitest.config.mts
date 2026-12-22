@@ -7,7 +7,6 @@ export default defineConfig({
     // Логин и пароль БД остаются из .env (локально) или из окружения (CI)
     env: {
       DB_NAME: process.env.TEST_DB_NAME ?? "noda_test",
-      JWT_SECRET: "test-secret",
       // Настоящий шлюз в тестах не вызывается: fetch подменяется, адрес заведомо несуществующий
       OMNIROUTE_API_KEY: "test-key",
       OMNIROUTE_MODEL: "test-model",

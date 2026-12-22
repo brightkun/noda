@@ -8,6 +8,6 @@ export const resetDb = async (): Promise<void> => {
   assertTestDb(rows[0]?.name);
 
   await pool.query(
-    "truncate users, notes, note_links, cards, tags, note_tags, seed_embeddings restart identity cascade",
+    "truncate users, sessions, notes, note_links, cards, tags, note_tags, seed_embeddings restart identity cascade",
   );
 };

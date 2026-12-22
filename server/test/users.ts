@@ -45,3 +45,7 @@ export const sessionCookie = (res: request.Response): string | undefined => {
       typeof cookie === "string" && cookie.startsWith(`${SESSION_COOKIE}=`),
   );
 };
+
+// Токен из куки ответа. Пустая строка, если куки нет
+export const sessionToken = (res: request.Response): string =>
+  sessionCookie(res)?.split(";")[0]?.replace(`${SESSION_COOKIE}=`, "") ?? "";
