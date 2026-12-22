@@ -122,6 +122,24 @@ export const insertSeedCards = async (
   }
 };
 
+// Оценка ответа моделью, без базы: этой же функцией пользуется npm run eval
+export const gradeAnswer = (
+  card: { question: string; answer: string; noteBody: string },
+  studentAnswer: string,
+) =>
+  askJson(gradeOutputSchema, [
+    { role: "system", content: GRADE_PROMPT },
+    {
+      role: "user",
+      content: JSON.stringify({
+        question: card.question,
+        referenceAnswer: card.answer,
+        noteText: card.noteBody.slice(0, MAX_NOTE_CHARS),
+        studentAnswer,
+      }),
+    },
+  ]);
+
 export const answerCard = async (
   userId: number,
   cardId: number,
@@ -139,18 +157,7 @@ export const answerCard = async (
 
   if (!card) throw apiError.notFound("Карточка не найдена");
 
-  const { score, feedback } = await askJson(gradeOutputSchema, [
-    { role: "system", content: GRADE_PROMPT },
-    {
-      role: "user",
-      content: JSON.stringify({
-        question: card.question,
-        referenceAnswer: card.answer,
-        noteText: card.noteBody.slice(0, MAX_NOTE_CHARS),
-        studentAnswer,
-      }),
-    },
-  ]);
+  const { score, feedback } = await gradeAnswer(card, studentAnswer);
 
   const next = nextSm2(card, score);
 

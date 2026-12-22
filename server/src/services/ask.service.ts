@@ -7,8 +7,8 @@ import { ChatMessage, chatStream, embed, embeddingModel } from "./ai.service";
 // Порог подобран на seed-notes: у нужной заметки близость к вопросу 0.68–0.78,
 // у соседних по теме 0.6–0.66, а у вопросов не про заметки («как приготовить борщ»)
 // даже лучшая заметка не выше 0.53
-const SOURCE_LIMIT = 4;
-const SOURCE_MIN_SCORE = 0.6;
+export const SOURCE_LIMIT = 4;
+export const SOURCE_MIN_SCORE = 0.6;
 // Текст каждой заметки в промпте не длиннее 3000 символов: 4 заметки — около 12 тысяч
 const SOURCE_TEXT_LENGTH = 3000;
 

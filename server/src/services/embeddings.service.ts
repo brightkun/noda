@@ -12,7 +12,7 @@ const MAX_TEXT_LENGTH = 4000;
 // у уже связанных в среднем 0.73, у несвязанных 0.64, выше 0.68 остаются осмысленные пары
 // (Docker → Git ветки, JWT → REST API), ниже начинается «всё со всем»
 const SIMILAR_LIMIT = 3;
-const SIMILAR_MIN_SCORE = 0.68;
+export const SIMILAR_MIN_SCORE = 0.68;
 
 type PendingNote = { id: number; title: string; body: string };
 
