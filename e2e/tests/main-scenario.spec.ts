@@ -48,7 +48,12 @@ test("демо-вход, граф, вопросы по заметке и пов�
     await expect(page.getByRole("contentinfo")).toContainText(/[1-9]\d* связ/);
   });
 
-  const noteTitle = await test.step("граф нарисован, клик по узлу открывает заметку", async () => {
+  await test.step("карточки к повторению уже есть, ИИ для них не нужен", async () => {
+    await expect(page.getByText(/^[1-9]\d* карточ\S+ жд\S+ ответа/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Начать повторение" })).toBeVisible();
+  });
+
+  await test.step("граф нарисован, клик по узлу открывает заметку", async () => {
     await page.getByRole("link", { name: "Граф", exact: true }).click();
 
     const canvas = page.getByRole("img", { name: /Граф связей/ }).locator("canvas");
@@ -71,26 +76,32 @@ test("демо-вход, граф, вопросы по заметке и пов�
       await expect(page).toHaveURL(/\/notes\/\d+$/, { timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
 
-    const title = page.getByRole("main").getByRole("heading", { level: 1 });
-    await expect(title).toBeVisible();
-    return title.innerText();
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
   });
 
+  const reviewLink = page.getByRole("link", { name: /^Повторение/ });
+  const readDueCount = async () => {
+    await expect(reviewLink).toHaveAccessibleName(/\d+ к повторению/);
+    return Number((await reviewLink.innerText()).match(/\d+/)?.[0]);
+  };
+
   await test.step("ИИ составляет вопросы по заметке", async () => {
+    const dueBefore = await readDueCount();
     await page.getByRole("button", { name: "Сгенерировать вопросы" }).click();
 
     await expect(page.getByText(/Готово: \d+ карточ/)).toBeVisible({ timeout: AI_TIMEOUT });
+    // Вопросов 3–5, а готовая карточка у заметки не больше одной: даже если новые её
+    // заменили, очередь стала длиннее
+    await expect.poll(readDueCount).toBeGreaterThan(dueBefore);
   });
 
   await test.step("ответ оценён, карточка ушла из очереди", async () => {
-    const reviewLink = page.getByRole("link", { name: /^Повторение/ });
-    await expect(reviewLink).toHaveAccessibleName(/\d+ к повторению/);
-    const dueBefore = Number((await reviewLink.innerText()).match(/\d+/)?.[0]);
+    const dueBefore = await readDueCount();
     await reviewLink.click();
 
     const card = page.getByRole("article");
     await expect(card.getByText(`Карточка 1 из ${dueBefore}`)).toBeVisible();
-    await expect(card.getByRole("link", { name: noteTitle, exact: true })).toBeVisible();
+    await expect(card.getByText(/^Из заметки \S/)).toBeVisible();
 
     await page.getByLabel("Ваш ответ").fill("Ответ своими словами для проверки");
     await page.getByRole("button", { name: "Проверить ответ" }).click();

@@ -26,7 +26,7 @@ COPY --from=deps /app/server/node_modules ./node_modules
 COPY --from=build /app/server/dist ./dist
 COPY server/package.json ./
 COPY server/db ./db
-# seed.ts ищет заметки в ../seed-notes относительно server/
+# Сид и демо-песочница берут заметки и карточки из ../seed-notes относительно server/
 COPY seed-notes /app/seed-notes
 
 # Пользователь node есть в официальном образе: процесс работает не от root

@@ -7,3 +7,6 @@ export const SANDBOX_TTL_SECONDS = 24 * 60 * 60;
 
 // Как часто сервер удаляет истёкшие песочницы (и один раз при старте)
 export const SANDBOX_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+
+// Пауза перед новой попыткой посчитать векторы заметок-примеров: каждый раз вдвое дольше
+export const SEED_EMBEDDINGS_RETRY_MS = { min: 60 * 1000, max: 60 * 60 * 1000 };
