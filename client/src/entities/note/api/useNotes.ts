@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { noteApi } from "./noteApi";
 
+const SIMILAR_POLL_MS = 1500;
+
 // Префикс ["notes"] нужен, чтобы одной инвалидацией сбросить и список, и карточки
 export const noteKeys = {
   all: ["notes"] as const,
@@ -26,4 +28,7 @@ export const useSimilarNotes = (id: number) =>
     queryKey: noteKeys.similar(id),
     queryFn: () => noteApi.similar(id),
     enabled: Number.isInteger(id) && id > 0,
+    // После сохранения сервер досчитывает заметку в фоне: спрашиваем, пока не закончит
+    refetchInterval: (query) =>
+      query.state.data?.status === "pending" ? SIMILAR_POLL_MS : false,
   });

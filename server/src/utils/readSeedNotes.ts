@@ -4,7 +4,7 @@ import { NoteInput } from "../schemas/notes.schema";
 
 // И из src/utils, и из dist/utils три уровня вверх — корень репозитория,
 // в Docker это /app (см. server/Dockerfile)
-const SEED_DIR = join(__dirname, "../../../seed-notes");
+export const SEED_DIR = join(__dirname, "../../../seed-notes");
 
 // Заметки-примеры из seed-notes: название берётся из имени файла
 export const readSeedNotes = (): NoteInput[] =>

@@ -8,6 +8,7 @@ export type ReviewCard = {
   dueAt: Date;
 };
 
+// У карточек, созданных вместе, due_at одинаковый: id сохраняет порядок, в котором их добавили.
 // answer не отдаём: ответ ученика оценивает AI по тексту заметки
 export const getTodayCards = async (userId: number): Promise<ReviewCard[]> => {
   const { rows } = await pool.query<ReviewCard>(
@@ -16,7 +17,7 @@ export const getTodayCards = async (userId: number): Promise<ReviewCard[]> => {
      from cards c
      join notes n on n.id = c.note_id
      where c.user_id = $1 and c.due_at <= now()
-     order by c.due_at`,
+     order by c.due_at, c.id`,
     [userId],
   );
 

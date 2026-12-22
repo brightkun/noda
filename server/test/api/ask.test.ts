@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import createApi from "../../src/createApi";
 import { EMBEDDING_DIMENSIONS } from "../../src/services/ai.service";
 import { NOT_FOUND_ANSWER } from "../../src/services/ask.service";
+import { waitForEmbeddings } from "../../src/services/embeddings.service";
 import { resetDb } from "../db";
 import { registerUser } from "../users";
 
@@ -95,6 +96,8 @@ const setup = async () => {
   await agent.post("/api/notes").send({ title: "Борщ", body: "Свёкла и капуста." });
   // Чужая заметка ближе всех к вопросу, но в источники попасть не должна
   await bob.post("/api/notes").send({ title: "Чужие замыкания", body: "Секрет Боба." });
+  // Эмбеддинги считаются в фоне: без них вопрос не найдёт ни одной заметки
+  await waitForEmbeddings();
 
   return agent;
 };

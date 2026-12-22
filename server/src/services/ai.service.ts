@@ -5,7 +5,7 @@ import { apiError, isApiError } from "../utils/apiError";
 // Вызывается только отсюда, ключ и адрес не уходят в клиент.
 const DEFAULT_BASE_URL = "http://localhost:20128/v1";
 const CHAT_TIMEOUT_MS = 90_000;
-// Эмбеддинг считается при сохранении заметки, пока пользователь ждёт ответа: долго висеть нельзя
+// Эмбеддинг вопроса на странице «Спросить» считается, пока пользователь ждёт: долго висеть нельзя
 const EMBEDDING_TIMEOUT_MS = 10_000;
 const TEMPERATURE = 0.2;
 

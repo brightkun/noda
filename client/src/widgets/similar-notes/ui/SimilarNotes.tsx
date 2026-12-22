@@ -9,7 +9,8 @@ import { Skeleton } from "@/shared/ui/skeleton";
 // Блок «Похожие заметки»: близкие по смыслу (по эмбеддингам) заметки, с которыми
 // у этой ещё нет связи. Кнопка «Связать» дописывает [[ссылку]] — и связь появляется в графе
 export const SimilarNotes = ({ noteId }: { noteId: number }) => {
-  const { data: similar, isPending, isError } = useSimilarNotes(noteId);
+  const { data, isPending, isError } = useSimilarNotes(noteId);
+  const similar = data?.status === "ready" ? data.notes : undefined;
 
   return (
     <section aria-labelledby="similar-notes-title" className="border-t pt-6">
@@ -20,7 +21,7 @@ export const SimilarNotes = ({ noteId }: { noteId: number }) => {
         ИИ подбирает заметки, близкие по смыслу, с которыми ещё нет связи.
       </p>
 
-      {isPending && (
+      {(isPending || data?.status === "pending") && (
         <div className="flex flex-col gap-2">
           <Skeleton className="h-7 w-2/3" />
           <Skeleton className="h-7 w-1/2" />
@@ -28,6 +29,12 @@ export const SimilarNotes = ({ noteId }: { noteId: number }) => {
       )}
 
       {isError && <LoadError what="похожие заметки" />}
+
+      {data?.status === "unavailable" && (
+        <p className="text-sm text-muted-foreground">
+          ИИ ещё не обработал эту заметку. Похожие появятся позже.
+        </p>
+      )}
 
       {similar?.length === 0 && (
         <p className="text-sm text-muted-foreground">Похожих заметок без связи не нашлось.</p>

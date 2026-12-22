@@ -1,18 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { pool } from "../plugins/pg";
 import { SANDBOX_TTL_SECONDS } from "../config/demo";
+import { readSeedCards } from "../utils/readSeedCards";
 import { readSeedNotes } from "../utils/readSeedNotes";
 import { withTransaction } from "../utils/withTransaction";
 import { PublicUser } from "./auth.service";
-import { embedPendingNotes } from "./embeddings.service";
+import { insertSeedCards } from "./cards.service";
 import { insertNotes } from "./notes.service";
+import { copySeedEmbeddings } from "./seedEmbeddings.service";
 
-// Временный пользователь с копией заметок-примеров. Всё в одной транзакции:
-// если заметки не вставились, пустой песочницы в базе не останется
+// Временный пользователь с копией заметок-примеров и карточками к повторению.
+// Всё в одной транзакции: если заметки не вставились, пустой песочницы в базе не останется.
+// ИИ здесь не вызывается: посетитель не ждёт шлюз, а вход не тратит квоту
 export const createSandbox = async (): Promise<PublicUser> => {
   const notes = readSeedNotes();
+  const cards = readSeedCards();
 
-  const sandboxUser = await withTransaction(async (client) => {
+  return withTransaction(async (client) => {
     // "!" — не хеш bcrypt: login такой хеш отвергает, войти по паролю нельзя.
     // .invalid — зарезервированный домен, письмо на такой адрес уйти не может
     const { rows } = await client.query<PublicUser>(
@@ -26,13 +30,10 @@ export const createSandbox = async (): Promise<PublicUser> => {
     if (!user) throw new Error("Песочница не создалась");
 
     await insertNotes(client, user.id, notes);
+    await insertSeedCards(client, user.id, cards);
+    await copySeedEmbeddings(client, user.id);
     return user;
   });
-
-  // Эмбеддинги всех заметок-примеров одним запросом к ИИ, уже после коммита:
-  // если ИИ недоступен, песочница всё равно открывается, просто без «Похожих заметок»
-  await embedPendingNotes(sandboxUser.id);
-  return sandboxUser;
 };
 
 // Заметки, карточки и теги удаляет каскад (on delete cascade в схеме)

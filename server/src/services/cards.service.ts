@@ -1,5 +1,7 @@
+import { PoolClient } from "pg";
 import { pool } from "../plugins/pg";
 import { apiError } from "../utils/apiError";
+import { SeedCard } from "../utils/readSeedCards";
 import { nextSm2 } from "../utils/sm2";
 import { withTransaction } from "../utils/withTransaction";
 import { askJson } from "./ai.service";
@@ -100,6 +102,24 @@ export const generateQuestions = async (
 
     return created;
   });
+};
+
+// Готовые карточки песочницы, срок уже наступил. Заметки должны быть вставлены раньше,
+// в той же транзакции: карточка находит свою по названию
+export const insertSeedCards = async (
+  client: PoolClient,
+  userId: number,
+  cards: SeedCard[],
+) => {
+  for (const card of cards) {
+    const { rowCount } = await client.query(
+      `insert into cards (user_id, note_id, question, answer)
+       select user_id, id, $3, $4 from notes where user_id = $1 and title = $2`,
+      [userId, card.note, card.question, card.answer],
+    );
+
+    if (!rowCount) throw new Error(`Нет заметки «${card.note}» для карточки из cards.json`);
+  }
 };
 
 export const answerCard = async (

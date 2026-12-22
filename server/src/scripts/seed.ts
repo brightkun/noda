@@ -2,6 +2,7 @@ import "../config/env";
 import bcrypt from "bcryptjs";
 import { pool } from "../plugins/pg";
 import { DEMO_USER_ID } from "../config/demo";
+import { waitForEmbeddings } from "../services/embeddings.service";
 import { createNote, updateNote } from "../services/notes.service";
 import { readSeedNotes } from "../utils/readSeedNotes";
 
@@ -39,6 +40,8 @@ const run = async () => {
   }
 
   console.log(`Сид: ${notes.length} заметок`);
+  // Эмбеддинги считаются в фоне: дожидаемся, пока соединение с базой ещё открыто
+  await waitForEmbeddings();
   await pool.end();
 };
 

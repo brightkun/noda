@@ -2,7 +2,7 @@ import { pool } from "../plugins/pg";
 import { apiError } from "../utils/apiError";
 import { embed, embeddingModel } from "./ai.service";
 
-// Сколько заметок за один запрос к шлюзу: песочница целиком уходит одним запросом
+// Сколько заметок за один запрос к шлюзу
 const BATCH_SIZE = 50;
 // Как в промптах: длиннее модель всё равно обрежет, а запрос станет тяжелее
 const MAX_TEXT_LENGTH = 4000;
@@ -18,8 +18,15 @@ type PendingNote = { id: number; title: string; body: string };
 
 export type SimilarNote = { id: number; title: string; score: number };
 
+// ready — эмбеддинг есть, список настоящий. pending — считается прямо сейчас, скоро будет.
+// unavailable — эмбеддинга нет и никто его не считает: ИИ недоступен или выключен
+export type SimilarNotes = {
+  status: "ready" | "pending" | "unavailable";
+  notes: SimilarNote[];
+};
+
 // Название тоже несёт смысл: у короткой заметки оно бывает важнее текста
-const noteText = (note: PendingNote) => `${note.title}\n\n${note.body}`.slice(0, MAX_TEXT_LENGTH);
+export const noteText = (note: { title: string; body: string }) => `${note.title}\n\n${note.body}`.slice(0, MAX_TEXT_LENGTH);
 
 // Досчитывает эмбеддинги заметок пользователя, у которых их нет (null), одним запросом к шлюзу.
 // Ошибку не бросает: заметка к этому моменту уже сохранена, и сбой ИИ не должен
@@ -67,16 +74,53 @@ export const embedPendingNotes = async (userId: number): Promise<number> => {
   }
 };
 
+// Фоновые подсчёты, по одному на пользователя. Хранятся в памяти: сервер один,
+// а при перезапуске ничего не теряется, непосчитанные заметки остаются с null
+const jobs = new Map<number, Promise<void>>();
+const repeatFor = new Set<number>();
+
+// Запускает подсчёт эмбеддингов в фоне и сразу возвращается. Если для пользователя он уже
+// идёт, второй параллельно не нужен: текущий по окончании проверит заметки ещё раз
+export const scheduleEmbedding = (userId: number): void => {
+  if (!embeddingModel()) return;
+
+  if (jobs.has(userId)) {
+    repeatFor.add(userId);
+    return;
+  }
+
+  const run = async () => {
+    do {
+      repeatFor.delete(userId);
+      await embedPendingNotes(userId);
+    } while (repeatFor.has(userId));
+
+    jobs.delete(userId);
+  };
+
+  jobs.set(userId, run());
+};
+
+// Дождаться всех фоновых подсчётов: перед закрытием пула БД и в тестах
+export const waitForEmbeddings = async (): Promise<void> => {
+  while (jobs.size > 0) await Promise.all(jobs.values());
+};
+
 // Заметки, близкие по смыслу к данной, с которыми у неё ещё нет связи ни в одну сторону.
 // <=> в pgvector — косинусное расстояние (0 — одно направление), близость = 1 - расстояние.
-// Пока у заметки нет эмбеддинга, сравнивать не с чем: s.embedding null, и строк не будет
-export const findSimilarNotes = async (userId: number, noteId: number): Promise<SimilarNote[]> => {
-  const { rowCount } = await pool.query("select 1 from notes where id = $1 and user_id = $2", [
-    noteId,
-    userId,
-  ]);
+// Пока у заметки нет эмбеддинга, сравнивать не с чем: вместо списка отдаём причину
+export const findSimilarNotes = async (userId: number, noteId: number): Promise<SimilarNotes> => {
+  // До запроса к базе: если подсчёт закончится между ними, клиент просто спросит ещё раз
+  const isRunning = jobs.has(userId);
+  const { rows: found } = await pool.query<{ hasEmbedding: boolean }>(
+    `select embedding is not null as "hasEmbedding" from notes where id = $1 and user_id = $2`,
+    [noteId, userId],
+  );
+  const note = found[0];
 
-  if (!rowCount) throw apiError.notFound("Заметка не найдена");
+  if (!note) throw apiError.notFound("Заметка не найдена");
+
+  if (!note.hasEmbedding) return { status: isRunning ? "pending" : "unavailable", notes: [] };
 
   const { rows } = await pool.query<SimilarNote>(
     `select n.id, n.title, 1 - (n.embedding <=> s.embedding) as score
@@ -94,5 +138,5 @@ export const findSimilarNotes = async (userId: number, noteId: number): Promise<
     [noteId, userId, SIMILAR_MIN_SCORE, SIMILAR_LIMIT],
   );
 
-  return rows;
+  return { status: "ready", notes: rows };
 };

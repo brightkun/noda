@@ -21,6 +21,12 @@ export type SimilarNote = NoteRef & {
   score: number;
 };
 
+// pending — ИИ ещё обрабатывает сохранённую заметку, unavailable — не обработал
+export type SimilarNotes = {
+  status: "ready" | "pending" | "unavailable";
+  notes: SimilarNote[];
+};
+
 export type NoteInput = {
   title: string;
   body: string;

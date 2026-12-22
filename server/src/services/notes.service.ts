@@ -9,7 +9,7 @@ import {
 import { withTransaction } from "../utils/withTransaction";
 import { isUniqueViolation } from "../utils/isUniqueViolation";
 import { NoteInput } from "../schemas/notes.schema";
-import { embedPendingNotes } from "./embeddings.service";
+import { scheduleEmbedding } from "./embeddings.service";
 
 // type, а не interface: pool.query<T> требует тип с индексной сигнатурой,
 // а у interface её нет, и он не пройдёт ограничение T extends QueryResultRow
@@ -221,8 +221,8 @@ export const createNote = async (
       return note.id;
     });
 
-    // Уже после коммита: заметка сохранена, даже если ИИ недоступен
-    await embedPendingNotes(userId);
+    // Уже после коммита и без await: ответ не ждёт ИИ, эмбеддинг досчитается в фоне
+    scheduleEmbedding(userId);
     return getNote(userId, id);
   } catch (err) {
     if (isUniqueViolation(err)) {
@@ -271,7 +271,7 @@ export const updateNote = async (
     });
 
     // Текст не менялся — эмбеддинг остался, и запроса к ИИ не будет
-    await embedPendingNotes(userId);
+    scheduleEmbedding(userId);
     return getNote(userId, id);
   } catch (err) {
     if (isUniqueViolation(err)) {

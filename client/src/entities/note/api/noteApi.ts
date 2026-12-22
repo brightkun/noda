@@ -1,5 +1,5 @@
 import { http } from "@/shared/api/http";
-import { Note, NoteInput, NoteListItem, SimilarNote } from "../model/types";
+import { Note, NoteInput, NoteListItem, SimilarNotes } from "../model/types";
 
 export const noteApi = {
   list: async () => (await http.get<NoteListItem[]>("/notes")).data,
@@ -7,7 +7,7 @@ export const noteApi = {
   get: async (id: number) => (await http.get<Note>(`/notes/${id}`)).data,
 
   similar: async (id: number) =>
-    (await http.get<SimilarNote[]>(`/notes/${id}/similar`)).data,
+    (await http.get<SimilarNotes>(`/notes/${id}/similar`)).data,
 
   create: async (input: NoteInput) =>
     (await http.post<Note>("/notes", input)).data,

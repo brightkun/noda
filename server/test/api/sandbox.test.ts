@@ -6,6 +6,7 @@ import { JWT_SECRET } from "../../src/config/auth";
 import { SANDBOX_TTL_SECONDS } from "../../src/config/demo";
 import { pool } from "../../src/plugins/pg";
 import { deleteExpiredSandboxes } from "../../src/services/sandbox.service";
+import { readSeedCards } from "../../src/utils/readSeedCards";
 import { readSeedNotes } from "../../src/utils/readSeedNotes";
 import { resetDb } from "../db";
 import { registerUser, sessionCookie, TestUser } from "../users";
@@ -79,6 +80,21 @@ describe("демо-песочница", () => {
     expect(graph.body.links.length).toBeGreaterThan(0);
 
     expect((await agent.get("/api/tags")).body.length).toBeGreaterThan(0);
+  });
+
+  it("сразу есть карточки к повторению, в том же порядке, что в cards.json", async () => {
+    const cards = readSeedCards();
+    const { agent } = await openSandbox("203.0.113.37");
+
+    const today = await agent.get("/api/review/today");
+
+    expect(today.status).toBe(200);
+    expect(cards.length).toBeGreaterThanOrEqual(5);
+    expect(
+      today.body.map((card: { noteTitle: string; question: string }) => [card.noteTitle, card.question]),
+    ).toEqual(cards.map((card) => [card.note, card.question]));
+    // Эталонный ответ до проверки не отдаём и у готовых карточек
+    expect(today.body[0]).not.toHaveProperty("answer");
   });
 
   it("связи и теги совпадают с теми, что даёт обычное сохранение заметок", async () => {
