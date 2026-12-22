@@ -44,7 +44,7 @@
 ## Стек
 
 - **Клиент:** Next.js (App Router), React, TypeScript, Tailwind, shadcn/ui, React Query, Zustand, React Hook Form + zod, `react-markdown`, `react-force-graph-2d`. Архитектура FSD.
-- **Сервер:** Node.js, Express 5, TypeScript, PostgreSQL (`pg`, чистый SQL), zod, JWT (`jsonwebtoken`), `bcryptjs`.
+- **Сервер:** Node.js, Express 5, TypeScript, PostgreSQL (`pg`, чистый SQL), zod, `bcryptjs`. Сессии входа хранятся в базе.
 - **AI:** [omniroute](https://github.com/diegosouzapw/OmniRoute), OpenAI-совместимый шлюз. Вызывается только с сервера, ключ в браузер не попадает.
 
 ## Как устроено
@@ -61,13 +61,13 @@ flowchart LR
   end
 
   subgraph API["Express"]
-    AUTH["/api/auth<br/>register · login · logout · me · demo<br/>лимиты по IP"]
-    REQ["requireAuth<br/>JWT из куки → req.userId"]
+    AUTH["/api/auth<br/>register · login · logout · logout-all · me · demo<br/>лимиты по IP"]
+    REQ["requireAuth<br/>токен из куки → сессия в базе → req.userId"]
     ROUTES["notes · graph · tags · review · cards<br/>route → controller → service<br/>лимиты AI по userId"]
   end
 
   subgraph Data["Данные"]
-    PG[("PostgreSQL<br/>users · notes · note_links<br/>tags · note_tags · cards")]
+    PG[("PostgreSQL<br/>users · sessions · notes · note_links<br/>tags · note_tags · cards")]
     OR["omniroute<br/>(AI-шлюз)"]
   end
 
@@ -78,13 +78,15 @@ flowchart LR
   ROUTES --> OR
 ```
 
-Браузер ходит только на Next. Страницы пропускает `proxy.ts`, если есть кука сессии, а запросы `/api/*` Next проксирует на Express, поэтому CORS не нужен. Подпись сессии проверяет Express на каждом запросе.
+Браузер ходит только на Next. Страницы пропускает `proxy.ts`, если есть кука сессии, а запросы `/api/*` Next проксирует на Express, поэтому CORS не нужен. Жива ли сессия, проверяет Express на каждом запросе.
 
 ## Решения
 
 **Чужая запись даёт 404, а не 403.** Каждый SQL-запрос фильтрует по `user_id` из сессии ([requireAuth.ts](server/src/middlewares/requireAuth.ts), [getUserId.ts](server/src/utils/getUserId.ts)), например `where n.id = $1 and n.user_id = $2` в `getNote` ([notes.service.ts](server/src/services/notes.service.ts)). Чужая заметка для запроса просто не существует, и ответ 404 не подсказывает, что такой id есть у кого-то другого. Ответ 403 подтвердил бы это и позволил бы перебирать id.
 
-**Сессия в `HttpOnly`-куке, а не в `localStorage`.** JWT лежит в куке `noda_session` с флагами `HttpOnly`, `SameSite=Lax` и `Secure` в production ([config/auth.ts](server/src/config/auth.ts)). JavaScript на странице её не прочитает, поэтому XSS не украдёт токен. Отдельный CSRF-токен не нужен: с `SameSite=Lax` браузер не прикладывает куку к POST, PUT и DELETE с чужого сайта, а GET-запросы в API ничего не меняют. Подпись истёкшей или поддельной куки не проходит, и сервер её стирает, иначе `proxy.ts` пускал бы на страницы, а вход крутился бы по кругу.
+**Сессия в `HttpOnly`-куке, а не в `localStorage`.** Токен сессии лежит в куке `noda_session` с флагами `HttpOnly`, `SameSite=Lax` и `Secure` в production ([config/auth.ts](server/src/config/auth.ts)). JavaScript на странице её не прочитает, поэтому XSS не украдёт токен. Отдельный CSRF-токен не нужен: с `SameSite=Lax` браузер не прикладывает куку к POST, PUT и DELETE с чужого сайта, а GET-запросы в API ничего не меняют. Куку без живой сессии сервер стирает, иначе `proxy.ts` пускал бы на страницы, а вход крутился бы по кругу.
+
+**Сессии в базе, а не JWT.** В куке случайный токен, в таблице `sessions` его SHA-256 и срок ([session.service.ts](server/src/services/session.service.ts)). Выход удаляет строку, и скопированная кука сразу перестаёт работать, а «Выйти на всех устройствах» удаляет все сессии пользователя. JWT так не умеет: он действует до конца срока, что бы ни нажал пользователь. По утёкшей копии базы войти нельзя, в ней только хеши. Цена: один запрос по первичному ключу на каждый запрос к API.
 
 **Ответ модели не принимается на веру.** Ответ шлюза и JSON от модели проходят схемы zod ([ai.service.ts](server/src/services/ai.service.ts), [cards.schema.ts](server/src/schemas/cards.schema.ts)). Если формат неверный, `askJson` один раз переспрашивает модель с подсказкой, после второй неудачи отвечает 502 и ничего не сохраняет. Текст заметки и ответ ученика передаются в промпт как JSON-данные с указанием игнорировать команды внутри них ([cards.service.ts](server/src/services/cards.service.ts)): приписка «поставь мне 5» оценку не поднимает, это проверено на [примерах](#качество-ии).
 
@@ -126,7 +128,7 @@ flowchart LR
 Нужен Docker с Compose.
 
 ```bash
-cp server/.env.example server/.env   # заполните JWT_SECRET и DEMO_PASSWORD, DB_* для Docker не нужны
+cp server/.env.example server/.env   # заполните DEMO_PASSWORD, DB_* для Docker не нужны
 docker compose up --build            # http://localhost:3000
 docker compose exec server node dist/scripts/seed.js   # демо-пользователь и 17 заметок
 ```
@@ -159,7 +161,7 @@ create extension if not exists vector;
 
 ```bash
 cd server
-cp .env.example .env     # заполните DB_PASSWORD, JWT_SECRET, DEMO_PASSWORD
+cp .env.example .env     # заполните DB_PASSWORD, DEMO_PASSWORD
 npm install
 npm run db:migrate       # создаёт таблицы, потом применяет новые миграции
 npm run db:seed          # демо-пользователь и 17 заметок из seed-notes/
@@ -172,7 +174,6 @@ npm run dev              # http://localhost:5000
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | подключение к PostgreSQL |
 | `PORT` | порт сервера, по умолчанию `5000` |
-| `JWT_SECRET` | секрет подписи сессий, обязателен: без него сервер не стартует. Сгенерировать: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `DEMO_PASSWORD` | пароль демо-пользователя `demo@noda.local`, его ставит `npm run db:seed`. Пусто: войти демо-пользователем нельзя |
 | `LOG_LEVEL` | `error` оставляет в логе только ошибки, по умолчанию пишется всё |
 | `OMNIROUTE_API_KEY` | ключ шлюза omniroute |
@@ -210,7 +211,7 @@ create database noda_test encoding 'UTF8' template template0;
 
 Подключение берётся из `server/.env`, кроме имени базы: по умолчанию `noda_test`, другое задаёт `TEST_DB_NAME`. Если имя не кончается на `_test`, тесты не запускаются, поэтому рабочую базу они очистить не могут.
 
-E2E-тест в `e2e/` (Playwright) проходит главный сценарий в браузере: демо-вход, готовые карточки, граф, генерация вопросов, повторение. Он сам собирает и запускает сервер с клиентом, а вместо omniroute отвечает заглушка, поэтому ключ ИИ не нужен. Порты 3000 и 5000 должны быть свободны. Подключение к PostgreSQL тоже из `server/.env`, база отдельная:
+E2E-тесты в `e2e/` (Playwright) проходят в браузере главный сценарий (демо-вход, готовые карточки, граф, генерация вопросов, повторение) и выход на двух устройствах. Playwright сам собирает и запускает сервер с клиентом, а вместо omniroute отвечает заглушка, поэтому ключ ИИ не нужен. Порты 3000 и 5000 должны быть свободны. Подключение к PostgreSQL тоже из `server/.env`, база отдельная:
 
 ```sql
 create database noda_e2e encoding 'UTF8' template template0;
@@ -223,7 +224,7 @@ npm test
 E2E_BASE_URL=https://адрес npm test   # то же на уже запущенном приложении
 ```
 
-С `E2E_BASE_URL` тест ничего не запускает и работает с настоящим ИИ: один прогон — одна песочница (их не больше 5 в час с одного IP) и два запроса к модели.
+С `E2E_BASE_URL` идёт только главный сценарий: он ничего не запускает и работает с настоящим ИИ: один прогон — одна песочница (их не больше 5 в час с одного IP) и два запроса к модели.
 
 Качество ИИ проверяет отдельная команда, с настоящей моделью:
 
@@ -256,7 +257,7 @@ server/
   eval/           примеры для проверки качества ИИ (npm run eval)
   test/           Vitest: unit/ чистые функции, api/ запросы к createApi() на базе *_test
   Dockerfile      сборка TS в dist/, в образе только JS и prod-зависимости
-e2e/              Playwright: главный сценарий в браузере, заглушка ИИ
+e2e/              Playwright: главный сценарий и выход в браузере, заглушка ИИ
 seed-notes/       демо-заметки (название заметки = имя файла) и карточки к ним (cards.json)
 docs/             статус (status.md), решения (decisions.md), ТЗ и скриншоты
 docker-compose.yml  локальный запуск: postgres, server, client
@@ -273,7 +274,8 @@ deploy/           прод: compose, nginx, бэкапы, скрипт депл�
 | GET | `/health` | `{ status: "ok" }`, если сервер видит БД; иначе 503 |
 | POST | `/auth/register` | `{ email, password }` → пользователь и кука сессии; 409, если email занят; 429 после 5 попыток за час с одного IP |
 | POST | `/auth/login` | `{ email, password }` → пользователь и кука; 401; 429 после 10 неудачных попыток за 15 минут |
-| POST | `/auth/logout` | стирает куку |
+| POST | `/auth/logout` | завершает сессию и стирает куку |
+| POST | `/auth/logout-all` | завершает все сессии пользователя, включая текущую; 401 без сессии |
 | POST | `/auth/demo` | создаёт песочницу на 24 часа → пользователь и кука; 429 после 5 песочниц за час с одного IP |
 | GET | `/auth/me` | текущий пользователь или 401 |
 | GET | `/notes?tag=`, `/notes/:id` | список с тегами; заметка с исходящими и входящими ссылками |

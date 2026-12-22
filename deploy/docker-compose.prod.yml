@@ -68,7 +68,6 @@ services:
       DB_NAME: noda
       DB_USER: noda
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET:?задай JWT_SECRET в .env}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       OMNIROUTE_BASE_URL: http://omniroute:20128/v1
       # Ключ создаётся в дашборде omniroute после первого запуска, до этого AI выключен

@@ -4,7 +4,7 @@ import { useGraph } from "@/entities/graph";
 import { useNotes } from "@/entities/note";
 import { useMe } from "@/entities/session";
 import { useTags } from "@/entities/tag";
-import { LogoutButton } from "@/features/auth";
+import { LogoutMenu } from "@/features/auth";
 import { ThemeToggle } from "@/features/toggle-theme";
 import { plural } from "@/shared/lib/plural";
 
@@ -42,7 +42,7 @@ export const StatusBar = () => {
           {me?.expiresAt ? "Демо-аккаунт" : me?.email}
         </span>
         <ThemeToggle className="size-7" />
-        <LogoutButton className="size-7" />
+        <LogoutMenu className="size-7" />
       </div>
     </footer>
   );

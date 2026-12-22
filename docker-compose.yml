@@ -1,5 +1,5 @@
 # Локальный запуск всего проекта: docker compose up --build → http://localhost:3000
-# Секреты (JWT_SECRET, DEMO_PASSWORD, OMNIROUTE_*) берутся из server/.env,
+# Секреты (DEMO_PASSWORD, OMNIROUTE_*) берутся из server/.env,
 # подключение к базе и адрес omniroute переопределены ниже под Docker.
 # Наружу открыт только порт клиента: браузер ходит на Next, Next проксирует /api/* на server
 

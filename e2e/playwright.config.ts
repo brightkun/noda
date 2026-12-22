@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 import { FAKE_AI_URL } from "./fakeAi";
 
@@ -40,7 +39,6 @@ export default defineConfig({
           NODE_ENV: "production",
           PORT: "5000",
           DB_NAME: process.env.E2E_DB_NAME ?? "noda_e2e",
-          JWT_SECRET: randomBytes(32).toString("hex"),
           OMNIROUTE_BASE_URL: FAKE_AI_URL,
           OMNIROUTE_API_KEY: "e2e",
           OMNIROUTE_MODEL: "e2e",

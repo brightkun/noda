@@ -56,7 +56,7 @@ SSH-туннель ─▶ 127.0.0.1:20128 дашборд omniroute
    cd /opt/noda
    # содержимое prod.env.example из репозитория
    nano .env && chmod 600 .env
-   openssl rand -base64 32   # для POSTGRES_PASSWORD, JWT_SECRET, OMNIROUTE_WS_BRIDGE_SECRET
+   openssl rand -base64 32   # для POSTGRES_PASSWORD, OMNIROUTE_WS_BRIDGE_SECRET
    ```
    В `POSTGRES_PASSWORD` без символов `$` и `#`: compose читает `.env` по своим правилам.
 

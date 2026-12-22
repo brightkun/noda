@@ -1,7 +1,5 @@
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import { pool } from "../plugins/pg";
-import { JWT_SECRET, SESSION_TTL_SECONDS } from "../config/auth";
 import { apiError } from "../utils/apiError";
 import { isUniqueViolation } from "../utils/isUniqueViolation";
 import { LoginInput, RegisterInput } from "../schemas/auth.schema";
@@ -70,30 +68,8 @@ export const getUser = async (userId: number): Promise<PublicUser> => {
   );
   const user = rows[0];
 
-  // Токен валиден, а пользователя уже нет: считаем, что сессии нет
+  // Пользователя удалили между проверкой сессии и этим запросом
   if (!user) throw apiError.unauthorized("Нужно войти");
 
   return user;
-};
-
-export const signSession = (userId: number, ttlSeconds = SESSION_TTL_SECONDS): string =>
-  jwt.sign({}, JWT_SECRET, {
-    subject: String(userId),
-    expiresIn: ttlSeconds,
-    algorithm: "HS256",
-  });
-
-// null для любого невалидного токена: подделка, истёк срок, мусор
-export const verifySession = (token: string): number | null => {
-  try {
-    const payload = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
-
-    if (typeof payload === "string") return null;
-
-    const userId = Number(payload.sub);
-
-    return Number.isInteger(userId) && userId > 0 ? userId : null;
-  } catch {
-    return null;
-  }
 };

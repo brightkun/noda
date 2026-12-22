@@ -1,8 +1,6 @@
-import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import createApi from "../../src/createApi";
-import { JWT_SECRET } from "../../src/config/auth";
 import { SANDBOX_TTL_SECONDS } from "../../src/config/demo";
 import { pool } from "../../src/plugins/pg";
 import { deleteExpiredSandboxes } from "../../src/services/sandbox.service";
@@ -57,16 +55,20 @@ describe("демо-песочница", () => {
     expect(ttlMs).toBeGreaterThan(SANDBOX_TTL_SECONDS * 1000 - 60_000);
     expect(ttlMs).toBeLessThanOrEqual(SANDBOX_TTL_SECONDS * 1000 + 60_000);
 
-    // Кука и токен кончаются вместе с песочницей, а не через обычные 7 дней
+    // Кука и сессия в базе кончаются вместе с песочницей, а не через обычные 7 дней
     const cookie = sessionCookie(res) ?? "";
     const maxAge = Number(/Max-Age=(\d+)/.exec(cookie)?.[1]);
     expect(maxAge).toBeGreaterThan(SANDBOX_TTL_SECONDS - 60);
     expect(maxAge).toBeLessThanOrEqual(SANDBOX_TTL_SECONDS);
 
-    const token = /noda_session=([^;]+)/.exec(cookie)?.[1] ?? "";
-    const payload = jwt.verify(token, JWT_SECRET);
-    const exp = typeof payload === "string" ? undefined : payload.exp;
-    expect(Math.abs((exp ?? 0) * 1000 - new Date(user.expiresAt).getTime())).toBeLessThan(5_000);
+    const { rows: sessions } = await pool.query<{ expiresAt: Date }>(
+      'select expires_at as "expiresAt" from sessions where user_id = $1',
+      [user.id],
+    );
+    expect(sessions).toHaveLength(1);
+    expect(
+      Math.abs((sessions[0]?.expiresAt.getTime() ?? 0) - new Date(user.expiresAt).getTime()),
+    ).toBeLessThan(5_000);
 
     expect((await agent.get("/api/auth/me")).body).toEqual(user);
 
@@ -169,7 +171,7 @@ describe("демо-песочница", () => {
     expect((await agent.get("/api/auth/me")).body).toEqual(user);
   });
 
-  it("после истечения срока в базе нет ни пользователя, ни его заметок, карточек и тегов", async () => {
+  it("после истечения срока в базе нет ни пользователя, ни его заметок, карточек, тегов и сессий", async () => {
     const expired = await openSandbox("203.0.113.36");
     const alive = await openSandbox("203.0.113.36");
     const regular = await registerUser(app, "ann@noda.test");
@@ -195,7 +197,7 @@ describe("демо-песочница", () => {
     const { rows: users } = await pool.query<{ id: number }>("select id from users order by id");
     expect(users.map((user) => user.id)).toEqual([alive.user.id, regular.user.id]);
 
-    for (const table of ["notes", "cards", "tags"]) {
+    for (const table of ["notes", "cards", "tags", "sessions"]) {
       expect(await countRows(table, expired.user.id)).toBe(0);
     }
 

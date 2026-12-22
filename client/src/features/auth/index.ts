@@ -1,4 +1,4 @@
 export { LoginForm } from "./ui/LoginForm";
 export { RegisterForm } from "./ui/RegisterForm";
-export { LogoutButton } from "./ui/LogoutButton";
+export { LogoutMenu } from "./ui/LogoutMenu";
 export { DemoLoginButton } from "./ui/DemoLoginButton";

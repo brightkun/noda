@@ -1,9 +1,11 @@
 import "./config/env";
 import createApi from "./createApi";
 import { pool } from "./plugins/pg";
-import { SANDBOX_CLEANUP_INTERVAL_MS, SEED_EMBEDDINGS_RETRY_MS } from "./config/demo";
+import { CLEANUP_INTERVAL_MS } from "./config/cleanup";
+import { SEED_EMBEDDINGS_RETRY_MS } from "./config/demo";
 import { waitForEmbeddings } from "./services/embeddings.service";
 import { deleteExpiredSandboxes } from "./services/sandbox.service";
+import { deleteExpiredSessions } from "./services/session.service";
 import { prepareSeedEmbeddings } from "./services/seedEmbeddings.service";
 import { describeError, log } from "./utils/logger";
 
@@ -15,20 +17,21 @@ const server = app.listen(port, () => {
   log.info("Сервер запущен", { port });
 });
 
-// Истёкшие песочницы удаляем при старте и затем раз в час. Ошибку только пишем
+// Истёкшие песочницы и сессии удаляем при старте и затем раз в час. Ошибку только пишем
 // в лог: сбой очистки не повод ронять API, через час будет новая попытка
-const cleanupSandboxes = async () => {
+const cleanup = async () => {
   try {
-    const deleted = await deleteExpiredSandboxes();
+    const sandboxes = await deleteExpiredSandboxes();
+    const sessions = await deleteExpiredSessions();
 
-    if (deleted > 0) log.info("Удалены истёкшие песочницы", { deleted });
+    if (sandboxes > 0 || sessions > 0) log.info("Удалено истёкшее", { sandboxes, sessions });
   } catch (err) {
-    log.error("Очистка песочниц не удалась", { error: describeError(err) });
+    log.error("Очистка истёкшего не удалась", { error: describeError(err) });
   }
 };
 
-void cleanupSandboxes();
-const cleanupTimer = setInterval(cleanupSandboxes, SANDBOX_CLEANUP_INTERVAL_MS);
+void cleanup();
+const cleanupTimer = setInterval(cleanup, CLEANUP_INTERVAL_MS);
 
 let stopping = false;
 

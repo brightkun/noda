@@ -11,6 +11,7 @@ router.post("/register", registerRateLimit, authController.register);
 router.post("/login", loginRateLimit, authController.login);
 router.post("/demo", sandboxRateLimit, authController.demo);
 router.post("/logout", authController.logout);
+router.post("/logout-all", requireAuth, authController.logoutAll);
 router.get("/me", requireAuth, authController.me);
 
 export default router;

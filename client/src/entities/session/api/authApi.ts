@@ -17,4 +17,9 @@ export const authApi = {
   logout: async () => {
     await http.post("/auth/logout");
   },
+
+  // Завершает все сессии пользователя, включая эту
+  logoutAll: async () => {
+    await http.post("/auth/logout-all");
+  },
 };
