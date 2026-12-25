@@ -240,7 +240,7 @@ cd server && npm run eval
 
 Каждый merge в `main` собирает образы сервера и клиента под arm64 на ARM-раннере GitHub, кладёт их в GHCR с тегом коммита и по SSH запускает на сервере [deploy/deploy.sh](deploy/deploy.sh): `docker compose pull` и `up --wait`. Если новые контейнеры не стали здоровыми, workflow падает. Откат — тот же скрипт с sha предыдущего коммита.
 
-На сервере nginx с сертификатом Let's Encrypt проксирует на Next, наружу открыты только SSH, 80 и 443. PostgreSQL, Redis и omniroute работают в том же Compose и наружу не видны. Каждую ночь systemd-таймер снимает `pg_dump` и хранит 7 последних копий. Настройка сервера с нуля по шагам: [deploy/README.md](deploy/README.md).
+На сервере nginx с сертификатом Let's Encrypt проксирует на Next, наружу открыты только SSH, 80 и 443. PostgreSQL, Redis и omniroute работают в том же Compose и наружу не видны. Каждую ночь systemd-таймер снимает `pg_dump` и хранит 7 последних копий. Чистый сервер настраивает [deploy/setup.sh](deploy/setup.sh), всё по шагам в [deploy/README.md](deploy/README.md).
 
 ## Структура
 
@@ -261,7 +261,7 @@ e2e/              Playwright: главный сценарий и выход в �
 seed-notes/       демо-заметки (название заметки = имя файла) и карточки к ним (cards.json)
 docs/             статус (status.md), решения (decisions.md), ТЗ и скриншоты
 docker-compose.yml  локальный запуск: postgres, server, client
-deploy/           прод: compose, nginx, бэкапы, скрипт деплоя и ранбук
+deploy/           прод: compose, nginx, бэкапы, скрипты настройки и деплоя, ранбук
 .github/workflows/  ci.yml: lint, typecheck, тесты, сборка, E2E; deploy.yml: образы arm64 в GHCR и деплой
 ```
 

@@ -14,139 +14,112 @@ SSH-туннель ─▶ 127.0.0.1:20128 дашборд omniroute
 
 | Файл | Где на сервере |
 | --- | --- |
+| `setup.sh` | из домашней папки: настройка сервера, можно запускать повторно |
 | `docker-compose.prod.yml` | `/opt/noda/docker-compose.yml` (копирует CI) |
 | `deploy.sh`, `backup.sh` | `/opt/noda/` (копирует CI) |
-| `prod.env.example` | шаблон для `/opt/noda/.env` |
-| `nginx/noda.conf` | `/etc/nginx/sites-available/noda` |
-| `systemd/noda-backup.*` | `/etc/systemd/system/` |
+| `prod.env.example` | шаблон для `/opt/noda/.env` (создаёт `setup.sh`) |
+| `nginx/noda.conf` | `/etc/nginx/sites-available/noda` (ставит `setup.sh`) |
+| `systemd/noda-backup.*` | `/etc/systemd/system/` (ставит `setup.sh`) |
 
-## 1. Сервер
+Команды разделов 1–3 выполняются на своём компьютере, из корня репозитория и в одном терминале:
+переменные `IP` и `DOMAIN` нужны до конца.
 
-Дальше `noda.example.com` — твой домен, `1.2.3.4` — IP сервера.
-
-1. DNS: A-запись домена на IP сервера. Проверка: `dig +short noda.example.com`.
-2. Пакеты (Ubuntu):
-   ```sh
-   sudo apt update && sudo apt install -y nginx certbot
-   curl -fsSL https://get.docker.com | sudo sh
-   ```
-3. Файрвол Oracle, два места:
-   - в консоли: VCN → Security List → Ingress Rules: TCP 80 и 443 с `0.0.0.0/0`;
-   - на самом сервере в образе Ubuntu от Oracle iptables по умолчанию пропускает только SSH:
-     ```sh
-     sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-     sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
-     sudo netfilter-persistent save
-     ```
-4. Пользователь для деплоя. Группа `docker` даёт права root через Docker, поэтому
-   ключ этого пользователя хранится только в секретах GitHub:
-   ```sh
-   sudo useradd -m -s /bin/bash -G docker deploy
-   sudo install -d -o deploy -g deploy -m 750 /opt/noda
-   ```
-5. Ключ для CI. На своём компьютере:
-   ```sh
-   ssh-keygen -t ed25519 -f noda-deploy -N '' -C noda-deploy
-   ssh-keyscan -t ed25519 1.2.3.4 > noda-known-hosts
-   ```
-   `noda-deploy.pub` дописать на сервере в `/home/deploy/.ssh/authorized_keys`
-   (каталог `700`, файл `600`, владелец `deploy`).
-6. Секреты на сервере, под `deploy`:
-   ```sh
-   cd /opt/noda
-   # содержимое prod.env.example из репозитория
-   nano .env && chmod 600 .env
-   openssl rand -base64 32   # для POSTGRES_PASSWORD, OMNIROUTE_WS_BRIDGE_SECRET
-   ```
-   В `POSTGRES_PASSWORD` без символов `$` и `#`: compose читает `.env` по своим правилам.
-
-## 2. HTTPS
-
-Первый сертификат через `--standalone` (certbot сам слушает 80, nginx на это время
-остановлен), потом продление переключается на webroot, чтобы nginx не останавливать.
+## 1. Домен и ключ
 
 ```sh
-sudo systemctl stop nginx
-sudo certbot certonly --standalone -d noda.example.com -m почта@example.com --agree-tos -n
-
-sudo mkdir -p /var/www/certbot
-sudo cp noda.conf /etc/nginx/sites-available/noda
-sudo sed -i 's/noda.example.com/твой.домен/g' /etc/nginx/sites-available/noda
-sudo ln -s /etc/nginx/sites-available/noda /etc/nginx/sites-enabled/noda
-sudo rm /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl start nginx
-
-# Продление через webroot + перечитать nginx после нового сертификата
-sudo certbot reconfigure --cert-name noda.example.com \
-  --webroot --webroot-path /var/www/certbot \
-  --deploy-hook "systemctl reload nginx"
-sudo certbot renew --dry-run
+IP=1.2.3.4
+DOMAIN=noda.example.com
+ssh-keygen -t ed25519 -f ~/.ssh/noda-deploy -N '' -C noda-deploy   # ключ для CI
 ```
 
-Автопродление делает `certbot.timer` из пакета: `systemctl list-timers | grep certbot`.
+A-запись домена на IP сервера. Проверка: `dig +short $DOMAIN` печатает `$IP`.
+
+У Oracle в консоли должны быть открыты TCP 80 и 443: VCN → Security List → Ingress Rules,
+источник `0.0.0.0/0`.
+
+## 2. Сервер
+
+Ubuntu 24.04 на ARM. В образе Oracle пользователь `ubuntu`, на Hetzner вместо него `root`.
+
+```sh
+scp -r deploy ubuntu@$IP:
+ssh ubuntu@$IP "sudo deploy/setup.sh $DOMAIN '$(cat ~/.ssh/noda-deploy.pub)'"
+```
+
+[setup.sh](setup.sh) открывает порты 80 и 443, ставит nginx, certbot и Docker, создаёт пользователя
+`deploy` и `/opt/noda/.env` со случайными секретами, включает бэкап по таймеру и получает
+сертификат. Если что-то упало, исправь причину и запусти те же две команды ещё раз: готовое
+не переделывается. Так же применяются правки `nginx/noda.conf` и `systemd/`: CI их не копирует.
+
+До первого деплоя сайт отвечает 502, это нормально.
 
 ## 3. GitHub
 
-Settings → Secrets and variables → Actions:
+```sh
+gh secret set DEPLOY_SSH_KEY < ~/.ssh/noda-deploy
+ssh-keyscan -t ed25519 $IP | gh secret set DEPLOY_KNOWN_HOSTS
+gh variable set DEPLOY_USER --body deploy
+gh variable set DEPLOY_DOMAIN --body $DOMAIN
+gh variable set DEPLOY_HOST --body $IP   # последней: она включает job deploy
+```
 
-| Тип | Имя | Значение |
-| --- | --- | --- |
-| Variable | `DEPLOY_HOST` | `1.2.3.4` |
-| Variable | `DEPLOY_USER` | `deploy` |
-| Variable | `DEPLOY_DOMAIN` | `noda.example.com` |
-| Secret | `DEPLOY_SSH_KEY` | содержимое `noda-deploy` (приватный) |
-| Secret | `DEPLOY_KNOWN_HOSTS` | содержимое `noda-known-hosts` |
+Группа `docker` даёт права root, поэтому приватный ключ `deploy` хранится только в секретах
+GitHub. Когда деплой прошёл, удали его с компьютера: `rm ~/.ssh/noda-deploy`.
 
 Пока `DEPLOY_HOST` пуст, workflow только собирает образы, job `deploy` пропускается.
 
-GHCR создаёт пакеты приватными. После первой сборки: профиль → Packages →
-`noda-server` и `noda-client` → Package settings → Change visibility → Public.
-Иначе сервер не скачает образы без `docker login`.
-
 ## 4. Первый запуск
 
-1. Actions → Deploy → Run workflow (или merge в `main`). Job должен стать зелёным.
-2. omniroute. С компьютера:
+1. Деплой (или merge в `main`). Job должен стать зелёным:
    ```sh
-   ssh -L 20128:127.0.0.1:20128 deploy@1.2.3.4
+   gh workflow run deploy.yml
+   ```
+2. omniroute. Туннель с компьютера, под своим пользователем (у `deploy` есть только ключ CI):
+   ```sh
+   ssh -L 20128:127.0.0.1:20128 ubuntu@$IP
    ```
    Открыть http://localhost:20128, задать пароль дашборда, подключить провайдера Gemini,
    создать API-ключ. Для похожих заметок у провайдера gemini должен быть ключ Google AI Studio:
-   эмбеддинги omniroute получает только по нему. Ключ в `/opt/noda/.env` → `OMNIROUTE_API_KEY`, затем
+   эмбеддинги omniroute получает только по нему. Затем в той же SSH-сессии:
    ```sh
-   cd /opt/noda && docker compose up -d server
+   sudo -iu deploy          # /opt/noda доступна только ему
+   cd /opt/noda
+   nano .env                # ключ в OMNIROUTE_API_KEY
+   docker compose up -d server
    ```
-3. Демо-данные (если задан `DEMO_PASSWORD`):
-   ```sh
-   docker compose exec server node dist/scripts/seed.js
-   ```
+3. Общий демо-пользователь на проде не нужен: у каждого посетителя своя песочница.
    Если заметки сохранялись, пока omniroute не был настроен, досчитать их эмбеддинги:
    ```sh
    docker compose exec server node dist/scripts/embed.js
    ```
+4. Проверки из раздела 8.
 
 ## 5. Деплой и откат
 
 Деплой: merge в `main`. Откат: на сервере одна команда с sha нужного коммита из `main`:
 
 ```sh
-/opt/noda/deploy.sh <sha>
+sudo -u deploy /opt/noda/deploy.sh <sha>
 ```
+
+Если новая версия не запустилась, job красный, а сайт лежит до отката: старые контейнеры
+к этому моменту уже заменены. Несуществующий sha ничего не меняет.
 
 Миграции не откатываются: если новый коммит менял схему, старый код должен с ней работать.
 
 ## 6. Бэкапы
 
+Таймер включает `setup.sh`. После первого деплоя проверить вручную:
+
 ```sh
-sudo cp systemd/noda-backup.service systemd/noda-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now noda-backup.timer
-sudo systemctl start noda-backup.service && ls -lh /var/backups/noda
+sudo systemctl start noda-backup.service && sudo ls -lh /var/backups/noda
 ```
 
 Копии в `/var/backups/noda`, хранятся 7 последних. Восстановление (сервер на это
 время остановлен, чтобы никто не писал в базу):
 
 ```sh
+sudo -i
 cd /opt/noda
 docker compose stop server
 docker compose exec -T postgres pg_restore -U noda -d noda --clean --if-exists \
@@ -163,6 +136,7 @@ docker compose start server
 в заголовке ответа `X-Request-Id`: в браузере F12 → Network → запрос → Headers.
 
 ```sh
+sudo -iu deploy
 cd /opt/noda
 docker compose logs --no-log-prefix server | grep <id>                  # запрос, вызовы ИИ и причина
 docker compose logs --no-log-prefix server | grep '"level":"error"'     # все ошибки
@@ -179,11 +153,17 @@ curl -s https://noda.example.com/api/health         # {"status":"ok"}
 nc -zv -w3 1.2.3.4 5432; nc -zv -w3 1.2.3.4 5000    # оба: refused или timeout
 nc -zv -w3 1.2.3.4 3000; nc -zv -w3 1.2.3.4 20128   # тоже недоступны снаружи
 
-# Кука: HttpOnly; Secure
-curl -si https://noda.example.com/api/auth/login -H 'content-type: application/json' \
-  -d '{"email":"demo@noda.local","password":"..."}' | grep -i set-cookie
+# Кука песочницы: HttpOnly; Secure
+curl -si -X POST https://noda.example.com/api/auth/demo | grep -i set-cookie
 ```
 
-Реальный IP в лимитах: 10 неверных паролей с телефона по мобильному интернету,
+Главный сценарий в браузере на проде, с настоящим ИИ:
+
+```sh
+cd e2e && npm ci && npx playwright install --only-shell chromium
+E2E_BASE_URL=https://noda.example.com npm test
+```
+
+Реальный IP в лимитах: 11 входов с неверным паролем с телефона по мобильному интернету,
 затем вход с компьютера по домашней сети должен пройти. Если бы Express видел
 адрес контейнера Next, лимит был бы общий и компьютер тоже получил бы 429.
