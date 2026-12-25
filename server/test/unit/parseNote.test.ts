@@ -23,6 +23,20 @@ describe("extractLinkTitles", () => {
   it("пропускает пустую ссылку", () => {
     expect(extractLinkTitles("[[   ]] и [[Тема]]")).toEqual(["тема"]);
   });
+
+  it("находит ссылку после незакрытых скобок", () => {
+    expect(extractLinkTitles("[[начал и бросил, [[Тема]] и [[[Промисы]]]")).toEqual(["тема", "промисы"]);
+  });
+
+  // Раньше такой текст занимал сервер на 5 секунд: время росло как квадрат длины
+  it("быстро разбирает текст из одних открывающих скобок", () => {
+    const body = "[[".repeat(49_000);
+    const startedAt = performance.now();
+
+    expect(extractLinkTitles(body)).toEqual([]);
+    expect(renameLinks(body, "Тема", "Другая")).toBe(body);
+    expect(performance.now() - startedAt).toBeLessThan(500);
+  });
 });
 
 describe("extractTags", () => {

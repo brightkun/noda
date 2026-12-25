@@ -3,6 +3,7 @@ import cookieParser from "cookie-parser";
 import { errorHandler } from "./middlewares/errorHandler";
 import { requestLog } from "./middlewares/requestLog";
 import { requireAuth } from "./middlewares/requireAuth";
+import { sameOriginOnly } from "./middlewares/sameOriginOnly";
 import healthRouter from "./routes/health.route";
 import authRouter from "./routes/auth.route";
 import notesRouter from "./routes/notes.route";
@@ -23,6 +24,7 @@ const createApi = () => {
 
   // Первым: id и запись в логе нужны и запросам, которые упадут на разборе тела
   app.use(requestLog);
+  app.use(sameOriginOnly);
   app.use(express.json());
   app.use(cookieParser());
 

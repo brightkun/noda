@@ -35,14 +35,21 @@ type NoteMarkdownProps = {
   body: string;
   // заметки, на которые ссылки ведут; остальные [[ссылки]] помечаются как несуществующие
   links: NoteRef[];
+  // Для ответа ИИ. Чужой текст, вставленный в заметку, может уговорить модель добавить картинку
+  // с адресом вида https://чужой.сайт/?q=текст заметки: браузер загрузил бы её сам, без клика
+  withoutImages?: boolean;
 };
 
-export const NoteMarkdown = ({ body, links }: NoteMarkdownProps) => {
+const IMAGES = ["img"];
+
+export const NoteMarkdown = ({ body, links, withoutImages = false }: NoteMarkdownProps) => {
   const markdown = useMemo(() => renderWikiLinks(body, links), [body, links]);
 
   return (
     <div className="note-prose">
-      <ReactMarkdown components={components}>{markdown}</ReactMarkdown>
+      <ReactMarkdown components={components} disallowedElements={withoutImages ? IMAGES : undefined}>
+        {markdown}
+      </ReactMarkdown>
     </div>
   );
 };

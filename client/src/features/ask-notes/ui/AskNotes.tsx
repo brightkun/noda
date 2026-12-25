@@ -80,7 +80,7 @@ export const AskNotes = () => {
           )}
 
           {/* Ссылки [[Название]] в ответе ведут на заметки-источники */}
-          {answer && <NoteMarkdown body={answer} links={sources} />}
+          {answer && <NoteMarkdown body={answer} links={sources} withoutImages />}
 
           {status === "error" && (
             <p role="alert" className="text-sm text-destructive">
