@@ -2,7 +2,8 @@ import { NoteRef } from "../model/types";
 
 // split с группой возвращает куски кода на нечётных местах: их не трогаем
 const CODE_RE = /(```[\s\S]*?```|`[^`\n]*`)/g;
-const LINK_RE = /\[\[([^\]]+)\]\]/g;
+// То же правило, что на сервере (parseNote.ts): внутри названия нет ни "[", ни "]"
+const LINK_RE = /\[\[([^[\]]+)\]\]/g;
 
 export const MISSING_LINK_HREF = "#missing";
 

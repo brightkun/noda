@@ -53,7 +53,8 @@ id deploy &> /dev/null || useradd -m -s /bin/bash -G docker deploy
 install -d -o deploy -g deploy -m 750 /opt/noda
 install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
 keys=/home/deploy/.ssh/authorized_keys
-grep -qxF "$ci_key" "$keys" 2> /dev/null || echo "$ci_key" >> "$keys"
+# restrict: только команды и scp, без туннелей и терминала
+grep -qxF "restrict $ci_key" "$keys" 2> /dev/null || echo "restrict $ci_key" >> "$keys"
 chown deploy:deploy "$keys"
 chmod 600 "$keys"
 

@@ -19,6 +19,10 @@ describe("renderWikiLinks", () => {
     expect(renderWikiLinks("[[Промисы]]", links)).toBe(`[Промисы](${MISSING_LINK_HREF})`);
   });
 
+  it("находит ссылку после незакрытых скобок", () => {
+    expect(renderWikiLinks("[[начал, [[Замыкания]]", links)).toBe("[[начал, [Замыкания](/notes/3)");
+  });
+
   it("не трогает ссылки в коде", () => {
     const body = "`[[Замыкания]]`\n```\n[[Замыкания]]\n```";
 
