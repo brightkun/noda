@@ -30,6 +30,9 @@ export type NoteDetails = NoteListItem & {
 
 type SavedNote = { id: number; title: string; body: string };
 
+// Песочницу получает любой посетитель: без предела одна заполнила бы диск сервера
+export const MAX_NOTES = 500;
+
 // Пересобираем все связи заметки: и исходящие ([[ссылки]] в её тексте), и входящие
 // (другие заметки могли сослаться на это название раньше, чем заметка появилась,
 // или до переименования). Сопоставляем в JS, а не через lower() в SQL:
@@ -208,6 +211,15 @@ export const createNote = async (
 ): Promise<NoteDetails> => {
   try {
     const id = await withTransaction(async (client) => {
+      const { rows: counted } = await client.query<{ count: number }>(
+        "select count(*)::int as count from notes where user_id = $1",
+        [userId],
+      );
+
+      if ((counted[0]?.count ?? 0) >= MAX_NOTES) {
+        throw apiError.badRequest(`Можно хранить не больше ${MAX_NOTES} заметок. Удалите ненужные.`);
+      }
+
       const { rows } = await client.query<SavedNote>(
         `insert into notes (user_id, title, body) values ($1, $2, $3)
          returning id, title, body`,
